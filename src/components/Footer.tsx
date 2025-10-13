@@ -13,7 +13,7 @@ const Footer = () => {
           {/* Company Info */}
           <div className="space-y-4">
             <Link to="/" className="flex items-center space-x-2">
-              <img src={logo} alt="ClickBook Logo" className="h-8 w-auto" />
+              <img src="/logo.png" alt="ClickBook Logo" className="h-8 w-auto" />
             </Link>
             <p className="text-sm text-muted-foreground">
               Transform your digital memories into beautiful, personalized photo albums. 
