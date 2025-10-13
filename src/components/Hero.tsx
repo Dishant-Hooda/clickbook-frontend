@@ -44,7 +44,7 @@ export default function Hero() {
   const navigate = useNavigate();
 
   // Compute the endpoint once
-  const categoriesEndpoint = useMemo(() => `${API_BASE}/api/categories/`, []);
+  const categoriesEndpoint = useMemo(() => `${API_BASE}api/categories/`, []);
 
   // Fetch categories from backend only
   useEffect(() => {
@@ -128,7 +128,7 @@ export default function Hero() {
         </div>
 
            <SecondaryImagesInfiniteStrip  
-                  apiUrl="https://admin.clickbook.world//api/secondary-images/?active=1&homepage=1&current=1"
+                  apiUrl="https://admin.clickbook.world/api/secondary-images/?active=1&homepage=1&current=1"
                   height={220}
                     speedSec={28}
                     showCaptions={false}
