@@ -46,7 +46,7 @@ interface Props {
 }
 
 export default function CategoriesCarousel({
-  endpoint = `${import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000"}/api/categories/`,
+  endpoint = `https://admin.clickbook.world/api/categories/`,
   onStartCreate,
   initialCategories = null,
   fetchOnMount = true,
