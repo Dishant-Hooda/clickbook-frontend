@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { BlogPost } from "@/types/types";
 import { useFetch } from "../utils/useFetch";
 
-const API_BASE = "https://admin.clickbook.world//api";
+const API_BASE = "https://admin.clickbook.world/api";
 
 export default function BlogDetailPage() {
   const { slug } = useParams<{ slug: string }>();
