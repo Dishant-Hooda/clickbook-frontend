@@ -12,6 +12,9 @@ import Cart from "./pages/Cart";
 import NotFound from "./pages/NotFound";
 import BlogListPage from "./pages/BlogListPage";
 import BlogDetailPage from "./pages/BlogDetailPage";
+import PrivacyPolicyPage from "./pages/PrivacyPolicy";
+import RefundPolicyPage from "./pages/CancellationPolicy";
+import ShippingPolicyPage from "./pages/ShippingandDelivery";
 
 const queryClient = new QueryClient();
 
@@ -30,6 +33,9 @@ const App = () => (
           <Route path="/cart" element={<Cart />} />
           <Route path="/blogs" element={<BlogListPage />} />
           <Route path="/blogs/:slug" element={<BlogDetailPage />} />
+          <Route path="/privacy" element={<PrivacyPolicyPage />} />
+          <Route path="/cancellation-refund" element={<RefundPolicyPage />} />
+          <Route path="/shipping" element={<ShippingPolicyPage />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
