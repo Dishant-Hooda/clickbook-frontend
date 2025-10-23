@@ -16,7 +16,7 @@ import PrivacyPolicyPage from "./pages/PrivacyPolicy";
 import RefundPolicyPage from "./pages/CancellationPolicy";
 import TermsPage from "./pages/TermsandCondition";
 import ShippingPolicyPage from "./pages/ShippingandDelivery";
-
+import FaqPage from "./pages/Faq";
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -38,6 +38,7 @@ const App = () => (
           <Route path="/cancellation-refund" element={<RefundPolicyPage />} />
           <Route path="/shipping" element={<ShippingPolicyPage />} />
           <Route path="/terms" element={<TermsPage />} />
+          <Route path="/faq" element={<FaqPage />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

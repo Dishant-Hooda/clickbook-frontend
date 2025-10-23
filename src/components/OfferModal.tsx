@@ -160,9 +160,7 @@ export default function OfferModal({ isOpen, onClose, apiUrl = DEFAULT_API }: Of
             <h2 className="text-2xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
               {showContent ? (offer!.title || "Special Offer") : "🎁 Loading Offer..."}
             </h2>
-            <p className="text-muted-foreground">
-              {showContent ? (offer!.short_text || "Grab this limited-time discount") : loading ? "Fetching the best deal for you" : error ? "Couldn\'t load offers" : "No offers available"}
-            </p>
+           
           </div>
 
           {/* Optional hero image */}
@@ -170,19 +168,17 @@ export default function OfferModal({ isOpen, onClose, apiUrl = DEFAULT_API }: Of
             <img
               src={offer!.image}
               alt={offer!.title || "Offer image"}
-              className="w-full h-40 object-cover rounded-xl border border-border"
+              className="w-full h-64 object-contain border-border"
             />
           ) : null}
 
           {/* Offer details */}
-          <div className="bg-gradient-to-r from-primary/10 to-accent/10 rounded-lg p-4 border border-primary/20">
+          {/* <div className="bg-gradient-to-r from-primary/10 to-accent/10 rounded-lg p-4 border border-primary/20">
             <div className="text-3xl font-bold text-primary mb-2">
               {showContent && discountPercent ? `${discountPercent}% OFF` : "✨"}
             </div>
-            <p className="text-sm text-muted-foreground">
-              {showContent ? (offer!.body || "Enjoy savings on your next order") : "Please wait..."}
-            </p>
-          </div>
+           
+          </div> */}
 
           {/* Coupon code */}
           {showContent && couponCode ? (

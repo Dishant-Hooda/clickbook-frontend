@@ -90,12 +90,49 @@ export default function Hero() {
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-background via-primary/5 to-accent/10" />
 
       <div className="relative container mx-auto px-4 z-10">
-        {/* Category Dropdown */}
-        <div className="text-center mb-16">
-          <h2 className="text-2xl md:text-3xl font-bold mb-8 text-center">
-            What are you clickbooking today?
+        {/* ===================== */}
+        {/*      HERO HEADING     */}
+        {/* ===================== */}
+        <div className="flex flex-col items-center text-center mb-12">
+          {/* Mobile: split across two lines */}
+          <div className="block md:hidden">
+            <h2 className="text text-3xl font-bold leading-tight">
+              Your Most Beautiful Memories
+            </h2>
+            <h2 className="text text-3xl font-bold leading-tight">
+             Beautifully Preserved
+            </h2>
+          </div>
+
+          {/* Desktop: single line */}
+          <h2 className="hidden md:block text text-4xl md:text-5xl font-bold leading-tight">
+            Your Most Beautiful Memories&nbsp;Beautifully Preserved
           </h2>
 
+          {/* Subtext */}
+          <p className="mt-4 text-muted-foreground text-base md:text-lg max-w-2xl">
+            A new-age photo album, created in just 60 seconds form your phone - made to last forever.
+          </p>
+        </div>
+
+        {/* ===================== */}
+        {/*  SCROLLER UNDER HERO  */}
+        {/* ===================== */}
+        <SecondaryImagesInfiniteStrip  
+          apiUrl="https://admin.clickbook.world/api/secondary-images/?active=1&homepage=1&current=1"
+          height={220}
+          speedSec={28}
+          showCaptions={false}
+          className="rounded-xl"
+        />
+
+        {/* ===================== */}
+        {/*   QUESTION + SELECT   */}
+        {/* ===================== */}
+        <div className="text-center mb-16">
+          <p className="text-4xl md:text-3xl font-bold mb-8 text-center mt-4">
+            What are you clickbooking today?
+          </p>
 
           <div className="max-w-md mx-auto">
             {error && (
@@ -127,14 +164,11 @@ export default function Hero() {
           </div>
         </div>
 
-           <SecondaryImagesInfiniteStrip  
-                  apiUrl="https://admin.clickbook.world/api/secondary-images/?active=1&homepage=1&current=1"
-                  height={220}
-                    speedSec={28}
-                    showCaptions={false}
-                    className="rounded-xl" />
+        
 
-        {/* 🔥 3D Cards — fetched from backend via CategoriesCarousel */}
+        {/* ===================== */}
+        {/*  3D CARDS CAROUSEL    */}
+        {/* ===================== */}
         <div className="w-full max-w-7xl mx-auto">
           <Suspense fallback={<div className="text-center py-10 text-sm opacity-80">Loading collections…</div>}>
             <CategoriesCarousel endpoint={categoriesEndpoint} />

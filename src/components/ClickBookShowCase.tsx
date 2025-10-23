@@ -6,9 +6,9 @@ export default function ClickbookShowcase() {
     <section className="container mx-auto px-4 py-16">
       {/* Heading */}
       <div className="text-center mb-10">
-        <h1 className="text-3xl md:text-4xl font-bold mb-3">SAY HELLO! TO YOUR CLICKBOOK</h1>
+        <h1 className="text-3xl md:text-4xl font-bold mb-3">From Phone to Timelesss Album</h1>
         <p className="text-muted-foreground max-w-2xl mx-auto">
-          An award-winning product with the perfect blend of technology and craftsmanship.
+          Powered by technology. Perfected by Craftmanship.
         </p>
       </div>
 
@@ -23,7 +23,7 @@ export default function ClickbookShowcase() {
           <img
             src="/static/images/clickbooksample.png"
             alt="Clickbook sample preview"
-            className="rounded-xl shadow-md max-h-72 object-cover"
+            className="rounded-xl shadow-md object-cover"
           />
         </div>
         <div className="text-lg font-semibold">
@@ -56,9 +56,9 @@ export default function ClickbookShowcase() {
       {/* Features Grid */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-8 text-center">
         <div>
-          <h4 className="font-semibold mb-2">Ultra HD Print</h4>
+          <h4 className="font-semibold mb-2">HD-Perfect Print</h4>
           <p className="text-sm text-muted-foreground">
-            For all professional shoots and everyday phone clicks
+            Perfect for professional shoots and everyday phone clicks.
           </p>
         </div>
         <div>
@@ -70,13 +70,13 @@ export default function ClickbookShowcase() {
         <div>
           <h4 className="font-semibold mb-2">3D Preview</h4>
           <p className="text-sm text-muted-foreground">
-            AI enabled, create in under 2 minutes with real-time preview
+            Real-Time Preview, AI-Powered Creation. Under 2 Minutes
           </p>
         </div>
         <div>
-          <h4 className="font-semibold mb-2">2-3 days</h4>
+          <h4 className="font-semibold mb-2">3-4 days</h4>
           <p className="text-sm text-muted-foreground">
-            Dispatched in just 2-3 days. Free and fast delivery pan India.
+            Dispatched in just 3-4 days. Free and fast delivery pan India.
           </p>
         </div>
         <div>
@@ -86,9 +86,9 @@ export default function ClickbookShowcase() {
           </p>
         </div>
         <div>
-          <h4 className="font-semibold mb-2">Family favourite</h4>
+          <h4 className="font-semibold mb-2">The Family's Choice</h4>
           <p className="text-sm text-muted-foreground">
-            Designed for families with Scandinavian aesthetics to blend beautifully into any home
+            Designed for families with modern, clean style that fits every home.
           </p>
         </div>
       </div>

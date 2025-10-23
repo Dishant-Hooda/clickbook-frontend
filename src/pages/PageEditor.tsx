@@ -31,6 +31,26 @@ import { Canvas as FabricCanvas, Image as FabricImage, Rect, FabricObject, Textb
 type Album = Tables<"photo_albums">;
 type AlbumPhoto = Tables<"album_photos">;
 
+const fontOptions = [
+  { value: "playfair", label: "Playfair Display", family: "Playfair Display, serif" },
+  { value: "montserrat", label: "Montserrat", family: "Montserrat, sans-serif" },
+  { value: "dancing", label: "Dancing Script", family: "Dancing Script, cursive" },
+  { value: "lora", label: "Lora", family: "Lora, serif" },
+  { value: "pacifico", label: "Pacifico", family: "Pacifico, cursive" },
+  { value: "roboto", label: "Roboto", family: "Roboto, sans-serif" },
+  { value: "crimson", label: "Crimson Text", family: "Crimson Text, serif" },
+  { value: "vibes", label: "Great Vibes", family: "Great Vibes, cursive" },
+];
+
+const captionColorOptions = [
+  { value: "#000000", label: "Black" },
+  { value: "#FFFFFF", label: "White" },
+  { value: "#6B7280", label: "Gray" },
+  { value: "#F59E0B", label: "Gold" },
+  { value: "#1E3A8A", label: "Navy" },
+  { value: "#DC2626", label: "Red" },
+];
+
 const PageEditor = () => {
   const { albumId, pageIndex } = useParams();
   const navigate = useNavigate();
@@ -43,37 +63,6 @@ const PageEditor = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [fabricCanvas, setFabricCanvas] = useState<FabricCanvas | null>(null);
-
-  // Attach selection and text change listeners to the active fabricCanvas
-  useEffect(() => {
-    if (!fabricCanvas) return;
-
-    const onSelection = (e: any) => {
-      const activeObject = e.selected?.[0] as FabricObject & { photoData?: AlbumPhoto };
-      if (activeObject && (activeObject as any).photoData) {
-        setSelectedPhoto((activeObject as any).photoData);
-        setPhotoCaption(((activeObject as any).photoData.caption) || "");
-      }
-    };
-
-    const onTextChanged = (e: any) => {
-      const target = e.target as Textbox;
-      if (target && typeof target.text === "string") {
-        setPhotoCaption(target.text);
-      }
-    };
-
-    fabricCanvas.on("selection:created", onSelection);
-    fabricCanvas.on("selection:updated", onSelection);
-    fabricCanvas.on("text:changed", onTextChanged);
-
-    return () => {
-      fabricCanvas.off("selection:created", onSelection);
-      fabricCanvas.off("selection:updated", onSelection);
-      fabricCanvas.off("text:changed", onTextChanged);
-    };
-  }, [fabricCanvas]);
-
   const [selectedPhoto, setSelectedPhoto] = useState<AlbumPhoto | null>(null);
   const [captionsEnabled, setCaptionsEnabled] = useState(false);
   const [photoCaption, setPhotoCaption] = useState("");
@@ -87,6 +76,8 @@ const PageEditor = () => {
   const [photoGalleryOpen, setPhotoGalleryOpen] = useState(false);
   const [collagePhotoGalleryOpen, setCollagePhotoGalleryOpen] = useState(false);
   const [pageColor, setPageColor] = useState("#ffffff");
+  const [captionFont, setCaptionFont] = useState("roboto");
+  const [captionColor, setCaptionColor] = useState("#000000");
 
   const pageIdx = parseInt(pageIndex || "0");
 
@@ -112,12 +103,37 @@ const PageEditor = () => {
     if (!canvasRef.current || pagePhotos.length === 0) return;
 
     const canvas = new FabricCanvas(canvasRef.current, {
-      width: 384, // Match preview page size (w-96 = 384px)
-      height: 384, // Square aspect ratio to match preview
+      width: 576,
+      height: 384,
       backgroundColor: pageColor,
     });
 
     setFabricCanvas(canvas);
+
+    // Set up canvas event handlers
+    canvas.on('selection:created', (e) => {
+      const activeObject = e.selected?.[0] as FabricObject & { photoData?: AlbumPhoto };
+      if (activeObject && (activeObject as any).photoData) {
+        setSelectedPhoto((activeObject as any).photoData);
+        setPhotoCaption((activeObject as any).photoData.caption || "");
+      }
+    });
+
+    canvas.on('selection:updated', (e) => {
+      const activeObject = e.selected?.[0] as FabricObject & { photoData?: AlbumPhoto };
+      if (activeObject && (activeObject as any).photoData) {
+        setSelectedPhoto((activeObject as any).photoData);
+        setPhotoCaption((activeObject as any).photoData.caption || "");
+      }
+    });
+
+    // Handle caption text changes
+    canvas.on('text:changed', (e) => {
+      const target = e.target as Textbox;
+      if (target && target.text) {
+        setPhotoCaption(target.text);
+      }
+    });
 
     // Load photos into canvas and set initial caption state
     loadPhotosToCanvas(canvas);
@@ -224,7 +240,6 @@ const PageEditor = () => {
         if (currentPagePhotos.length > 0) {
           setSelectedPhoto(currentPagePhotos[0]);
           setPhotoCaption(currentPagePhotos[0].caption || "");
-          setCaptionsEnabled(!!currentPagePhotos[0].caption);
         }
       }
 
@@ -246,8 +261,8 @@ const PageEditor = () => {
       canvas.clear();
       canvas.backgroundColor = pageColor;
     
-    const canvasWidth = 384; // Match preview size
-    const canvasHeight = 384; // Square aspect ratio
+    const canvasWidth = 576;
+    const canvasHeight = 384;
     
     // Check if this is the last page
     const totalPhotoPages = photos.length;
@@ -341,8 +356,11 @@ const PageEditor = () => {
       
       if (transformData) {
         // Restore saved transformations
+        // Scale transformation data from old 384x384 to new 576x384
+        const scaleFactorX = 576 / 384;
+        
         fabricImage = new FabricImage(imgElement, {
-          left: transformData.left,
+          left: transformData.left * scaleFactorX,
           top: transformData.top,
           scaleX: transformData.scaleX,
           scaleY: transformData.scaleY,
@@ -406,8 +424,8 @@ const PageEditor = () => {
         top: canvasHeight - 45,
         width: canvasWidth - 40,
         fontSize: 14,
-        fontFamily: 'Arial',
-        fill: photoCaption ? '#333' : '#999',
+        fontFamily: fontOptions.find(f => f.value === captionFont)?.family || 'Arial',
+        fill: photoCaption ? captionColor : '#999',
         textAlign: 'center',
         selectable: true,
         hasControls: false,
@@ -425,8 +443,6 @@ const PageEditor = () => {
       canvas.renderAll();
     }
   };
-
-    // Handle object selection
 
   const handleRotateRight = () => {
     if (!fabricCanvas) return;
@@ -956,8 +972,8 @@ const PageEditor = () => {
           }
           // Remove plus text that's positioned in this slot
           if (objAny.isPlaceholderText) {
-            const expectedX = (600 * slot.x / 100) + (600 * slot.width / 200);
-            const expectedY = (400 * slot.y / 100) + (400 * slot.height / 200);
+            const expectedX = slot.x + slot.width / 2;
+            const expectedY = slot.y + slot.height / 2;
             if (Math.abs(obj.left! - expectedX) < 5 && Math.abs(obj.top! - expectedY) < 5) {
               fabricCanvas.remove(obj);
             }
@@ -969,12 +985,12 @@ const PageEditor = () => {
         imgElement.crossOrigin = 'anonymous';
         
         imgElement.onload = () => {
-          const canvasWidth = 600;
-          const canvasHeight = 400;
-          const slotWidth = (canvasWidth * slot.width) / 100;
-          const slotHeight = (canvasHeight * slot.height) / 100;
-          const slotX = (canvasWidth * slot.x) / 100;
-          const slotY = (canvasHeight * slot.y) / 100;
+          const canvasWidth = 384; // Match actual canvas size
+          const canvasHeight = 384;
+          const slotWidth = slot.width; // Slots are already in pixels, not percentages
+          const slotHeight = slot.height;
+          const slotX = slot.x;
+          const slotY = slot.y;
 
           // Calculate scale to completely fill the slot area (no gaps)
           const scaleX = slotWidth / imgElement.width;
@@ -1120,12 +1136,12 @@ const PageEditor = () => {
         imgElement.crossOrigin = 'anonymous';
         
         imgElement.onload = () => {
-          const canvasWidth = 600;
-          const canvasHeight = 400;
+          const canvasWidth = 384;
+          const canvasHeight = 384;
           
           // Calculate scale to fit image nicely in square canvas
-          const maxWidth = canvasWidth - 100; // 50px margin on each side
-          const maxHeight = canvasHeight - (captionsEnabled ? 200 : 100); // Leave space for captions
+          const maxWidth = canvasWidth - 40; // 20px margin on each side
+          const maxHeight = canvasHeight - (captionsEnabled ? 80 : 40); // Leave space for captions
           
           const scaleX = maxWidth / imgElement.width;
           const scaleY = maxHeight / imgElement.height;
@@ -1236,12 +1252,12 @@ const PageEditor = () => {
       imgElement.crossOrigin = 'anonymous';
       
       imgElement.onload = () => {
-        const canvasWidth = 600;
-        const canvasHeight = 400;
-        const slotWidth = (canvasWidth * slot.width) / 100;
-        const slotHeight = (canvasHeight * slot.height) / 100;
-        const slotX = (canvasWidth * slot.x) / 100;
-        const slotY = (canvasHeight * slot.y) / 100;
+        const canvasWidth = 384;
+        const canvasHeight = 384;
+        const slotWidth = slot.width; // Already in pixels
+        const slotHeight = slot.height;
+        const slotX = slot.x;
+        const slotY = slot.y;
 
         // Calculate scale to completely fill the slot area (no gaps)
         const scaleX = slotWidth / imgElement.width;
@@ -1470,7 +1486,7 @@ const PageEditor = () => {
                     </div>
 
                     {captionsEnabled && selectedPhoto && (
-                      <div className="space-y-2">
+                      <div className="space-y-3">
                         <Label htmlFor="photo-caption" className="text-sm">
                           Caption for selected photo
                         </Label>
@@ -1482,7 +1498,7 @@ const PageEditor = () => {
                             // Update canvas text in real-time as user types
                             if (currentCaptionText && fabricCanvas) {
                               currentCaptionText.set('text', e.target.value || "Click to add caption...");
-                              currentCaptionText.set('fill', e.target.value ? '#333' : '#999');
+                              currentCaptionText.set('fill', e.target.value ? captionColor : '#999');
                               fabricCanvas.renderAll();
                             }
                           }}
@@ -1499,6 +1515,60 @@ const PageEditor = () => {
                           placeholder="Enter photo caption..."
                           className="text-sm"
                         />
+                        
+                        {/* Caption Font Selector */}
+                        <div>
+                          <Label className="text-xs mb-2 block">Caption Font</Label>
+                          <div className="grid grid-cols-2 gap-1 max-h-32 overflow-y-auto border rounded p-1">
+                            {fontOptions.map((font) => (
+                              <button
+                                key={font.value}
+                                onClick={() => {
+                                  setCaptionFont(font.value);
+                                  if (currentCaptionText && fabricCanvas) {
+                                    currentCaptionText.set('fontFamily', font.family);
+                                    fabricCanvas.renderAll();
+                                  }
+                                }}
+                                className={`px-2 py-1 text-[10px] rounded transition-all ${
+                                  captionFont === font.value 
+                                    ? 'bg-primary text-primary-foreground' 
+                                    : 'bg-secondary hover:bg-secondary/80'
+                                }`}
+                                style={{ fontFamily: font.family }}
+                              >
+                                {font.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Caption Color Selector */}
+                        <div>
+                          <Label className="text-xs mb-2 block">Caption Color</Label>
+                          <div className="flex gap-2 flex-wrap">
+                            {captionColorOptions.map((color) => (
+                              <button
+                                key={color.value}
+                                onClick={() => {
+                                  setCaptionColor(color.value);
+                                  if (currentCaptionText && fabricCanvas) {
+                                    currentCaptionText.set('fill', color.value);
+                                    fabricCanvas.renderAll();
+                                  }
+                                }}
+                                className={`w-8 h-8 rounded-full border-2 transition-all ${
+                                  captionColor === color.value 
+                                    ? 'border-primary scale-110' 
+                                    : 'border-gray-300'
+                                }`}
+                                style={{ backgroundColor: color.value }}
+                                title={color.label}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                        
                         <p className="text-xs text-muted-foreground">
                           Caption will appear below the photo on the page
                         </p>
@@ -1635,7 +1705,7 @@ const PageEditor = () => {
                     <canvas 
                       ref={canvasRef} 
                       className="max-w-full"
-                      style={{ width: '600px', height: '400px' }}
+                      style={{ width: '576px', height: '384px' }}
                     />
                   </div>
                 </div>
@@ -1688,5 +1758,6 @@ const PageEditor = () => {
       </div>
     </div>
   );
-}
+};
+
 export default PageEditor;

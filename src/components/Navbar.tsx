@@ -55,10 +55,9 @@ const Navbar = () => {
   const NavLinks = ({ onLinkClick = () => {} }) => (
     <>
       {[
-        { path: "/orders", label: "Orders" },
         { path: "/blogs", label: "Blog" },
         { path: "/faq", label: "FAQs" },
-        { path: "/support", label: "Support" },
+
       ].map((item) => (
         <NavLink
           key={item.path}
@@ -80,13 +79,13 @@ const Navbar = () => {
   return (
     <nav className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container mx-auto px-4">
-        <div className="flex h-16 items-center justify-between">
+        <div className="flex h-20 items-center justify-between">
           {/* Logo */}
           <NavLink to="/" className="flex items-center space-x-2">
             <img
-              src="/logo.png"
+              src="/src/assets/logo.png"
               alt="ClickBook Logo"
-              className="h-10 w-auto"
+              className="h-12 md:h-14 w-auto"
             />
           </NavLink>
 
@@ -97,17 +96,16 @@ const Navbar = () => {
 
           {/* User Actions */}
           <div className="flex items-center space-x-4">
-            {user && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => navigate("/cart")}
-                className="hidden md:flex items-center gap-2"
-              >
-                <ShoppingCart className="h-4 w-4" />
-                Cart
-              </Button>
-            )}
+            {/* ✅ Cart always visible */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("/cart")}
+              className="hidden md:flex items-center gap-2"
+            >
+              <ShoppingCart className="h-4 w-4" />
+              Cart
+            </Button>
 
             {user ? (
               <DropdownMenu>
@@ -125,22 +123,22 @@ const Navbar = () => {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="w-56" align="end" forceMount>
-                  {/* <DropdownMenuItem onClick={() => navigate("/profile")}>
+                  <DropdownMenuItem onClick={() => navigate("/profile")}>
                     <UserIcon className="mr-2 h-4 w-4" />
                     Profile
-                  </DropdownMenuItem> */}
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => navigate("/my-albums")}>
                     <Camera className="mr-2 h-4 w-4" />
                     My Albums
                   </DropdownMenuItem>
-                  {/* <DropdownMenuItem onClick={() => navigate("/cart")}>
+                  <DropdownMenuItem onClick={() => navigate("/cart")}>
                     <ShoppingCart className="mr-2 h-4 w-4" />
                     My Cart
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => navigate("/settings")}>
                     <Settings className="mr-2 h-4 w-4" />
                     Settings
-                  </DropdownMenuItem> */}
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={handleSignOut}>
                     <LogOut className="mr-2 h-4 w-4" />
                     Sign Out
@@ -169,19 +167,18 @@ const Navbar = () => {
                 <div className="flex flex-col space-y-4 mt-8">
                   <NavLinks onLinkClick={() => setMobileMenuOpen(false)} />
 
-                  {user && (
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        navigate("/cart");
-                        setMobileMenuOpen(false);
-                      }}
-                      className="justify-start"
-                    >
-                      <ShoppingCart className="mr-2 h-4 w-4" />
-                      Cart
-                    </Button>
-                  )}
+                  {/* ✅ Cart always visible on mobile too */}
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      navigate("/cart");
+                      setMobileMenuOpen(false);
+                    }}
+                    className="justify-start"
+                  >
+                    <ShoppingCart className="mr-2 h-4 w-4" />
+                    Cart
+                  </Button>
 
                   {!user && (
                     <div className="flex flex-col space-y-2 pt-4 border-t">

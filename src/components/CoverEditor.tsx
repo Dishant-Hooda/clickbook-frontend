@@ -23,6 +23,7 @@ interface CoverEditorProps {
     showMonthTag: boolean;
     textColor: string;
     showDate: boolean;
+    coverLayout: string;
   }) => void;
 }
 
@@ -62,6 +63,24 @@ const textColorOptions = [
   { value: "cream", label: "Cream", color: "#FEF3C7" },
 ];
 
+const layoutOptions = [
+  { 
+    value: "classic", 
+    label: "Title on Top", 
+    description: "Title at top, image below",
+  },
+  { 
+    value: "cover", 
+    label: "Cover", 
+    description: "Full cover image (fills entire page)",
+  },
+  { 
+    value: "contain", 
+    label: "Contain (No Title)", 
+    description: "Image contained without title",
+  },
+];
+
 export const CoverEditor = ({ isOpen, onClose, album, coverPhoto, onSave }: CoverEditorProps) => {
   const [title, setTitle] = useState(album.title);
   const [selectedFont, setSelectedFont] = useState("playfair");
@@ -74,6 +93,7 @@ export const CoverEditor = ({ isOpen, onClose, album, coverPhoto, onSave }: Cove
   const [showMonthTag, setShowMonthTag] = useState(false);
   const [textColor, setTextColor] = useState("white");
   const [showDate, setShowDate] = useState(true);
+  const [coverLayout, setCoverLayout] = useState("classic");
 
   useEffect(() => {
     if (isOpen) {
@@ -91,6 +111,7 @@ export const CoverEditor = ({ isOpen, onClose, album, coverPhoto, onSave }: Cove
       showMonthTag,
       textColor,
       showDate,
+      coverLayout,
     });
     onClose();
   };
@@ -148,45 +169,84 @@ export const CoverEditor = ({ isOpen, onClose, album, coverPhoto, onSave }: Cove
                 
                 {/* Cover */}
                 <div 
-                  className="w-80 h-64 rounded-r-lg shadow-2xl overflow-hidden border-r-4 border-white relative"
+                  className="w-80 h-64 shadow-2xl overflow-hidden border-r-4 border-white relative"
                   style={{
-                    background: `linear-gradient(135deg, ${currentColor}, ${currentColor}dd)`,
+                    background: coverLayout === 'cover' || coverLayout === 'contain' 
+                      ? '#FFFFFF' 
+                      : `linear-gradient(135deg, ${currentColor}, ${currentColor}dd)`,
                   }}
                 >
-                  <div className="p-4 h-full flex flex-col">
-                    <div className="text-center mb-4">
-                      <h3 
-                        className="text-xl font-bold mb-1"
-                        style={{ 
-                          color: currentTextColor,
-                          fontFamily: fontOptions.find(f => f.value === selectedFont)?.family || 'serif'
-                        }}
-                      >
-                        {title}
-                      </h3>
-                      {showDate && (
-                        <p className="text-xs opacity-80" style={{ color: currentTextColor }}>
-                          {albumDate}
-                        </p>
+                  {/* Classic Layout - Title on Top */}
+                  {coverLayout === 'classic' && (
+                    <div className="p-4 h-full flex flex-col">
+                      <div className="text-center mb-4">
+                        <h3 
+                          className="text-xl font-bold mb-1"
+                          style={{ 
+                            color: currentTextColor,
+                            fontFamily: fontOptions.find(f => f.value === selectedFont)?.family || 'serif'
+                          }}
+                        >
+                          {title}
+                        </h3>
+                        {showDate && (
+                          <p className="text-xs opacity-80" style={{ color: currentTextColor }}>
+                            {albumDate}
+                          </p>
+                        )}
+                      </div>
+                      
+                      {coverPhoto && (
+                        <div className="flex-1 bg-white overflow-hidden shadow-lg">
+                          <img
+                            src={coverPhoto}
+                            alt="Cover"
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                      )}
+                      
+                      {!coverPhoto && (
+                        <div className="flex-1 bg-white/20 border-2 border-dashed border-white/40 flex items-center justify-center">
+                          <span className="text-sm opacity-60" style={{ color: currentTextColor }}>No cover image</span>
+                        </div>
                       )}
                     </div>
-                    
-                    {coverPhoto && (
-                      <div className="h-40 bg-white rounded-lg overflow-hidden shadow-lg mb-2">
+                  )}
+
+                  {/* Cover - Full Cover Image */}
+                  {coverLayout === 'cover' && (
+                    <div className="relative h-full">
+                      {coverPhoto ? (
                         <img
                           src={coverPhoto}
                           alt="Cover"
                           className="w-full h-full object-cover"
                         />
-                      </div>
-                    )}
-                    
-                    {!coverPhoto && (
-                      <div className="flex-1 bg-white/20 rounded-lg border-2 border-dashed border-white/40 flex items-center justify-center">
-                        <span className="text-sm opacity-60" style={{ color: currentTextColor }}>No cover image</span>
-                      </div>
-                    )}
-                  </div>
+                      ) : (
+                        <div className="h-full bg-gray-200 flex items-center justify-center">
+                          <span className="text-sm text-gray-500">No cover image</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Contain - Image Only Without Title */}
+                  {coverLayout === 'contain' && (
+                    <div className="relative h-full bg-white p-4">
+                      {coverPhoto ? (
+                        <img
+                          src={coverPhoto}
+                          alt="Cover"
+                          className="w-full h-full object-contain"
+                        />
+                      ) : (
+                        <div className="h-full bg-gray-100 flex items-center justify-center">
+                          <span className="text-sm text-gray-500">No cover image</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -211,6 +271,69 @@ export const CoverEditor = ({ isOpen, onClose, album, coverPhoto, onSave }: Cove
 
           {/* Settings Panel */}
           <div className="space-y-6">
+            {/* Cover Layout Options */}
+            <Card>
+              <CardContent className="p-4">
+                <Label className="text-sm font-medium mb-3 block">Cover Layout:</Label>
+                <div className="grid grid-cols-3 gap-3">
+                  {layoutOptions.map((layout) => (
+                    <button
+                      key={layout.value}
+                      onClick={() => setCoverLayout(layout.value)}
+                      className={`text-left border-2 rounded-lg overflow-hidden transition-all ${
+                        coverLayout === layout.value 
+                          ? 'border-primary bg-primary/5' 
+                          : 'border-gray-200 hover:border-gray-300'
+                      }`}
+                    >
+                      <div className="h-24 bg-gray-100 relative">
+                        {layout.value === 'classic' && coverPhoto && (
+                          <div className="h-full flex flex-col" style={{ backgroundColor: currentColor }}>
+                            <div className="p-1 text-center">
+                              <div className="text-[6px] font-bold mb-1" style={{ color: currentTextColor }}>Title</div>
+                            </div>
+                            <div className="flex-1 mx-1 mb-1 bg-white/90">
+                              <img src={coverPhoto} alt="" className="w-full h-full object-contain" />
+                            </div>
+                          </div>
+                        )}
+                        {layout.value === 'classic' && !coverPhoto && (
+                          <div className="h-full flex flex-col" style={{ backgroundColor: currentColor }}>
+                            <div className="p-1 text-center">
+                              <div className="text-[6px] font-bold mb-1" style={{ color: currentTextColor }}>Title</div>
+                            </div>
+                            <div className="flex-1 mx-1 mb-1 bg-white/20 border border-dashed border-white/40"></div>
+                          </div>
+                        )}
+                        {layout.value === 'cover' && coverPhoto && (
+                          <img src={coverPhoto} alt="" className="w-full h-full object-cover" />
+                        )}
+                        {layout.value === 'cover' && !coverPhoto && (
+                          <div className="h-full bg-gray-300 flex items-center justify-center">
+                            <span className="text-[8px] text-gray-500">No image</span>
+                          </div>
+                        )}
+                        {layout.value === 'contain' && coverPhoto && (
+                          <div className="h-full bg-white p-1">
+                            <img src={coverPhoto} alt="" className="w-full h-full object-contain" />
+                          </div>
+                        )}
+                        {layout.value === 'contain' && !coverPhoto && (
+                          <div className="h-full bg-white flex items-center justify-center">
+                            <span className="text-[8px] text-gray-500">No image</span>
+                          </div>
+                        )}
+                      </div>
+                      <div className="p-2 bg-white">
+                        <div className="text-xs font-semibold mb-0.5">{layout.label}</div>
+                        <div className="text-[10px] text-muted-foreground">{layout.description}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
             {/* Title and Character Count */}
             <Card>
               <CardContent className="p-4">

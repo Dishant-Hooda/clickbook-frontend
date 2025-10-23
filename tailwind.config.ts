@@ -13,6 +13,16 @@ export default {
       },
     },
     extend: {
+      fontFamily: {
+        'playfair': ['Playfair Display', 'serif'],
+        'montserrat': ['Montserrat', 'sans-serif'],
+        'dancing': ['Dancing Script', 'cursive'],
+        'lora': ['Lora', 'serif'],
+        'pacifico': ['Pacifico', 'cursive'],
+        'roboto': ['Roboto', 'sans-serif'],
+        'crimson': ['Crimson Text', 'serif'],
+        'vibes': ['Great Vibes', 'cursive'],
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

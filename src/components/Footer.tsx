@@ -48,24 +48,8 @@ const Footer = () => {
               >
                 Create Album
               </Link>
-              <Link
-                to="/collections"
-                className="block text-sm text-muted-foreground hover:text-primary transition-colors"
-              >
-                Browse Templates
-              </Link>
-              <Link
-                to="/pricing"
-                className="block text-sm text-muted-foreground hover:text-primary transition-colors"
-              >
-                Pricing
-              </Link>
-              <Link
-                to="/track-order"
-                className="block text-sm text-muted-foreground hover:text-primary transition-colors"
-              >
-                Track Order
-              </Link>
+           
+             
             </div>
           </div>
 
@@ -79,12 +63,7 @@ const Footer = () => {
               >
                 FAQs
               </Link>
-              <Link
-                to="/support"
-                className="block text-sm text-muted-foreground hover:text-primary transition-colors"
-              >
-                Help Center
-              </Link>
+             
               <Link
                 to="/shipping"
                 className="block text-sm text-muted-foreground hover:text-primary transition-colors"
@@ -118,7 +97,7 @@ const Footer = () => {
             <div className="space-y-3">
               <div className="flex items-center space-x-2 text-sm text-muted-foreground">
                 <Mail className="h-4 w-4" />
-                <span>support@clickbook.in</span>
+                <span>support@clickbook.world</span>
               </div>
               <div className="flex items-center space-x-2 text-sm text-muted-foreground">
                 <Phone className="h-4 w-4" />
