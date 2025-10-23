@@ -83,7 +83,7 @@ const Navbar = () => {
           {/* Logo */}
           <NavLink to="/" className="flex items-center space-x-2">
             <img
-              src="/src/assets/logo.png"
+              src="/logo.png"
               alt="ClickBook Logo"
               className="h-12 md:h-14 w-auto"
             />
