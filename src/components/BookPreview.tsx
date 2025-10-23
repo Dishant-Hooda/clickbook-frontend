@@ -157,9 +157,12 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
   };
 
   const renderPage = (pageData: any, position: 'left' | 'right') => {
+    // 8x8 inch square pages
     const basePageStyle = {
-      width: '576px', // 3:2 aspect ratio (1.5x height)
-      height: '384px',
+      width: '100%',
+      aspectRatio: '1',
+      maxWidth: '400px',
+      maxHeight: '400px',
       backgroundColor: pageColor,
       border: '2px solid #ddd',
       boxShadow: position === 'left' 
@@ -169,7 +172,6 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
       flexDirection: 'column' as const,
       overflow: 'hidden',
       position: 'relative' as const,
-      borderRadius: '8px',
     };
 
     if (pageData === 'cover') {
@@ -216,7 +218,6 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
                 <div style={{ 
                   flex: 1, 
                   background: 'white', 
-                  borderRadius: '8px',
                   overflow: 'hidden',
                   boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
                   position: 'relative'
@@ -226,10 +227,10 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
                     alt="Cover"
                     style={{
                       position: 'absolute',
-                      left: `${(transformData.left / 576) * 100}%`,
-                      top: `${(transformData.top / 384) * 100}%`,
-                      width: `${(transformData.width * transformData.scaleX / 576) * 100}%`,
-                      height: `${(transformData.height * transformData.scaleY / 384) * 100}%`,
+                      left: `${(transformData.left / 400) * 100}%`,
+                      top: `${(transformData.top / 400) * 100}%`,
+                      width: `${(transformData.width * transformData.scaleX / 400) * 100}%`,
+                      height: `${(transformData.height * transformData.scaleY / 400) * 100}%`,
                       transform: `
                         rotate(${transformData.angle || 0}deg)
                         scaleX(${transformData.flipX ? -1 : 1})
@@ -246,14 +247,16 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
                 <div style={{ 
                   flex: 1, 
                   background: 'white', 
-                  borderRadius: '8px',
                   overflow: 'hidden',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
                 }}>
                   <img
                     src={photos[0].image_url}
                     alt="Cover"
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                   />
                 </div>
               );
@@ -265,7 +268,6 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
               flex: 1,
               background: 'rgba(255,255,255,0.2)',
               border: '2px dashed rgba(255,255,255,0.4)',
-              borderRadius: '8px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
@@ -360,20 +362,20 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
               <img
                 src={pageData.image_url}
                 alt="Photo"
-                                  style={{
-                                    position: 'absolute',
-                                    left: `${(transformData.left / 576) * 100}%`,
-                                    top: `${(transformData.top / 384) * 100}%`,
-                                    width: `${(transformData.width * transformData.scaleX / 576) * 100}%`,
-                                    height: `${(transformData.height * transformData.scaleY / 384) * 100}%`,
-                                    transform: `
-                                      rotate(${transformData.angle || 0}deg)
-                                      scaleX(${transformData.flipX ? -1 : 1})
-                                      scaleY(${transformData.flipY ? -1 : 1})
-                                    `,
-                                    transformOrigin: 'center center',
-                                    objectFit: 'cover'
-                                  }}
+                style={{
+                  position: 'absolute',
+                  left: `${(transformData.left / 400) * 100}%`,
+                  top: `${(transformData.top / 400) * 100}%`,
+                  width: `${(transformData.width * transformData.scaleX / 400) * 100}%`,
+                  height: `${(transformData.height * transformData.scaleY / 400) * 100}%`,
+                  transform: `
+                    rotate(${transformData.angle || 0}deg)
+                    scaleX(${transformData.flipX ? -1 : 1})
+                    scaleY(${transformData.flipY ? -1 : 1})
+                  `,
+                  transformOrigin: 'center center',
+                  objectFit: 'cover'
+                }}
               />
             ) : (
               <img
@@ -382,7 +384,7 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
                 style={{
                   width: '100%',
                   height: '100%',
-                  objectFit: 'cover'
+                  objectFit: 'contain'
                 }}
               />
             )}
@@ -419,160 +421,123 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-7xl max-h-[95vh] overflow-hidden">
+      <DialogContent className="max-w-[95vw] sm:max-w-4xl max-h-[95vh] overflow-y-auto rounded-none">
         <DialogHeader>
-          <DialogTitle>Book Preview</DialogTitle>
+          <DialogTitle className="text-center text-2xl font-bold">Book Preview</DialogTitle>
         </DialogHeader>
 
-        {/* Flipbook container matching your exact styling */}
-        <div 
-          className="flipbookkk"
-          style={{ 
-            marginTop: '5vh', 
-            marginBottom: '2vh' 
-          }}
-        >
-          {/* Book Title with exact flipbook styling */}
-          <h3 
-            className="flipbookkk-title"
-            style={{
-              color: '#ffa200',
-              textAlign: 'center',
-              fontSize: 'clamp(24px, 5vw, 48px)',
-              fontFamily: 'Poppins, sans-serif',
-              fontWeight: 900,
-              lineHeight: '1.2',
-              textShadow: '1px 3px 0px #373737',
-              marginBottom: '2rem'
-            }}
-          >
-            {album.title}
-          </h3>
-          
-          {/* Flipbook iframe-like container */}
+        <div className="w-full py-4 px-2 sm:px-6">
+          {/* Book Container with 3D Perspective and Mouse Interactions */}
           <div 
+            ref={bookRef}
+            className="w-full flex justify-center items-center py-8"
             style={{
-              width: '100%', 
-              height: '480px',
-              border: 'none',
-              borderRadius: '8px',
-              overflow: 'hidden',
-              position: 'relative',
-              backgroundColor: '#f8f9fa'
+              perspective: '2000px',
+              perspectiveOrigin: 'center center'
             }}
+            onMouseMove={handleMouseMove}
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
           >
-            {/* Book Container with 3D Perspective and Mouse Interactions */}
+            {/* Book Spread with Realistic Page Flip and Hover Effects */}
             <div 
-              ref={bookRef}
-              className="w-full h-full flex justify-center items-center"
+              className="relative transition-transform duration-300 ease-out w-full max-w-[850px]"
               style={{
-                perspective: '2000px',
-                perspectiveOrigin: 'center center'
+                transformStyle: 'preserve-3d',
+                transform: `
+                  rotateX(${-10 + (isHovering ? mousePosition.y * 15 : 0)}deg) 
+                  rotateY(${isHovering ? mousePosition.x * 10 : 0}deg) 
+                  scale(${isHovering ? 1.02 : 1})
+                `,
+                filter: 'drop-shadow(0 20px 40px rgba(0,0,0,0.3))',
+                cursor: isHovering ? 'grab' : 'default'
               }}
-              onMouseMove={handleMouseMove}
-              onMouseEnter={handleMouseEnter}
-              onMouseLeave={handleMouseLeave}
             >
-              {/* Book Spread with Realistic Page Flip and Hover Effects */}
-              <div 
-                className="relative transition-transform duration-300 ease-out"
+
+              {/* Current Spread */}
+              <div
+                className="flex justify-center items-center transition-transform duration-200"
                 style={{
                   transformStyle: 'preserve-3d',
-                  transform: `
-                    rotateX(${-10 + (isHovering ? mousePosition.y * 15 : 0)}deg) 
-                    rotateY(${isHovering ? mousePosition.x * 10 : 0}deg) 
-                    scale(${isHovering ? 1.05 : 1})
-                  `,
-                  filter: 'drop-shadow(0 20px 40px rgba(0,0,0,0.3))',
-                  cursor: isHovering ? 'grab' : 'default'
+                  gap: 'clamp(8px, 2vw, 16px)'
                 }}
               >
-
-                {/* Current Spread */}
-                <div
-                  className="flex transition-transform duration-200"
-                  style={{
-                    transformStyle: 'preserve-3d',
-                    gap: '12px'
-                  }}
-                >
-                  {currentSpreadData.type === 'cover' || currentSpreadData.type === 'back-cover' ? (
-                    // Single page (cover or back cover)
+                {currentSpreadData.type === 'cover' || currentSpreadData.type === 'back-cover' ? (
+                  // Single page (cover or back cover)
+                  <div 
+                    className="transition-transform duration-300 hover:scale-105 w-full max-w-[400px]"
+                    style={{
+                      transform: currentSpreadData.type === 'cover' 
+                        ? `rotateY(${-5 + (isHovering ? mousePosition.x * 5 : 0)}deg) translateZ(4px)` 
+                        : `rotateY(${5 + (isHovering ? mousePosition.x * 5 : 0)}deg) translateZ(4px)`,
+                      transformOrigin: currentSpreadData.type === 'cover' ? 'right center' : 'left center',
+                      transition: 'transform 0.3s ease-out',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {renderPage(currentSpreadData.right || currentSpreadData.type, 'right')}
+                  </div>
+                ) : (
+                  // Two-page spread
+                  <>
+                    {/* Left Page */}
                     <div 
-                      className="transition-transform duration-300 hover:scale-105"
+                      className="transition-transform duration-300 hover:scale-105 w-full max-w-[400px]"
                       style={{
-                        transform: currentSpreadData.type === 'cover' 
-                          ? `rotateY(${-5 + (isHovering ? mousePosition.x * 5 : 0)}deg) translateZ(4px)` 
-                          : `rotateY(${5 + (isHovering ? mousePosition.x * 5 : 0)}deg) translateZ(4px)`,
-                        transformOrigin: currentSpreadData.type === 'cover' ? 'right center' : 'left center',
-                        transition: 'transform 0.3s ease-out',
+                        transform: `rotateY(${5 + (isFlipping && flipDirection === 'backward' ? pageAngle : 0) + (isHovering ? mousePosition.x * 3 : 0)}deg) translateZ(2px)`,
+                        transformOrigin: 'right center',
+                        transition: isFlipping ? 'none' : 'transform 0.3s ease-out',
                         cursor: 'pointer'
                       }}
                     >
-                      {renderPage(currentSpreadData.right || currentSpreadData.type, 'right')}
+                      {currentSpreadData.left && renderPage(currentSpreadData.left, 'left')}
                     </div>
-                  ) : (
-                    // Two-page spread
-                    <>
-                      {/* Left Page */}
-                      <div 
-                        className="transition-transform duration-300 hover:scale-105"
-                        style={{
-                          transform: `rotateY(${5 + (isFlipping && flipDirection === 'backward' ? pageAngle : 0) + (isHovering ? mousePosition.x * 3 : 0)}deg) translateZ(2px)`,
-                          transformOrigin: 'right center',
-                          transition: isFlipping ? 'none' : 'transform 0.3s ease-out',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {currentSpreadData.left && renderPage(currentSpreadData.left, 'left')}
-                      </div>
-                      
-                      {/* Right Page */}
-                      <div 
-                        className="transition-transform duration-300 hover:scale-105"
-                        style={{
-                          transform: `rotateY(${-5 + (isFlipping && flipDirection === 'forward' ? pageAngle : 0) + (isHovering ? mousePosition.x * -3 : 0)}deg) translateZ(2px)`,
-                          transformOrigin: 'left center',
-                          transition: isFlipping ? 'none' : 'transform 0.3s ease-out',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {currentSpreadData.right && renderPage(currentSpreadData.right, 'right')}
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                {/* Page Turning Effect Overlay */}
-                {isFlipping && (
-                  <div 
-                    className="absolute inset-0 pointer-events-none"
-                    style={{
-                      background: flipDirection === 'forward' 
-                        ? `linear-gradient(${90 + pageAngle/2}deg, transparent 0%, rgba(255,255,255,0.3) ${50 + Math.abs(pageAngle)/4}%, transparent 100%)`
-                        : `linear-gradient(${-90 + pageAngle/2}deg, transparent 0%, rgba(255,255,255,0.3) ${50 + Math.abs(pageAngle)/4}%, transparent 100%)`,
-                      borderRadius: '8px',
-                      opacity: Math.abs(pageAngle) / 180
-                    }}
-                  />
+                    
+                    {/* Right Page */}
+                    <div 
+                      className="transition-transform duration-300 hover:scale-105 w-full max-w-[400px]"
+                      style={{
+                        transform: `rotateY(${-5 + (isFlipping && flipDirection === 'forward' ? pageAngle : 0) + (isHovering ? mousePosition.x * -3 : 0)}deg) translateZ(2px)`,
+                        transformOrigin: 'left center',
+                        transition: isFlipping ? 'none' : 'transform 0.3s ease-out',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {currentSpreadData.right && renderPage(currentSpreadData.right, 'right')}
+                    </div>
+                  </>
                 )}
               </div>
+
+              {/* Page Turning Effect Overlay */}
+              {isFlipping && (
+                <div 
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    background: flipDirection === 'forward' 
+                      ? `linear-gradient(${90 + pageAngle/2}deg, transparent 0%, rgba(255,255,255,0.3) ${50 + Math.abs(pageAngle)/4}%, transparent 100%)`
+                      : `linear-gradient(${-90 + pageAngle/2}deg, transparent 0%, rgba(255,255,255,0.3) ${50 + Math.abs(pageAngle)/4}%, transparent 100%)`,
+                    borderRadius: '8px',
+                    opacity: Math.abs(pageAngle) / 180
+                  }}
+                />
+              )}
             </div>
           </div>
           
           {/* Navigation Controls */}
-          <div className="flex items-center justify-between mt-6">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-8">
             <Button
               variant="outline"
               onClick={prevSpread}
               disabled={currentSpread === 0 || isFlipping}
-              className="flex items-center gap-2"
+              className="flex items-center gap-2 w-full sm:w-auto"
             >
               <ChevronLeft className="h-4 w-4" />
               Previous
             </Button>
 
-            <div className="flex items-center gap-4">
+            <div className="flex flex-col sm:flex-row items-center gap-3">
               <span className="text-sm text-muted-foreground">
                 {currentSpread === 0 ? 'Cover' : 
                  currentSpread === spreads.length - 1 ? 'Back Cover' : 
@@ -580,7 +545,7 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
               </span>
               
               {/* Page Dots */}
-              <div className="flex gap-1">
+              <div className="flex gap-1.5">
                 {spreads.map((_, index) => (
                   <button
                     key={index}
@@ -594,7 +559,7 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
                         }, 600);
                       }
                     }}
-                    className={`w-2 h-2 rounded-full transition-colors ${
+                    className={`w-2.5 h-2.5 rounded-full transition-colors ${
                       index === currentSpread ? 'bg-primary' : 'bg-gray-300'
                     }`}
                   />
@@ -606,7 +571,7 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
               variant="outline"
               onClick={nextSpread}
               disabled={currentSpread === spreads.length - 1 || isFlipping}
-              className="flex items-center gap-2"
+              className="flex items-center gap-2 w-full sm:w-auto"
             >
               Next
               <ChevronRight className="h-4 w-4" />
@@ -616,7 +581,7 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
           {/* Book Info */}
           <div className="mt-6 text-center">
             <p className="text-sm text-muted-foreground">
-              {photos.length} photos • Landscape format
+              {photos.length} photos • 8x8 inch square format
             </p>
           </div>
         </div>
