@@ -169,7 +169,7 @@ function SlideRow({
       {items.map((it, idx) => (
         <figure
           key={`${it.id}-${idx}`}
-          className={`relative overflow-hidden flex-shrink-0 ${radiusClassName} border border-border`}
+          className={`relative overflow-hidden flex-shrink-0 ${radiusClassName} `}
           style={{
             height: height - 8, // account for border/padding tiny bit
             width: Math.round((height - 8) * (4 / 3)), // 4:3 card; tweak if needed

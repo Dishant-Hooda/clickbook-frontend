@@ -22,7 +22,7 @@ interface OrderSummaryProps {
 
 export const OrderSummary = ({ selectedAlbums, totalPrice, onCheckout }: OrderSummaryProps) => {
   const { toast } = useToast();
-  const shipping = selectedAlbums.length > 0 ? 9.99 : 0;
+  const shipping = selectedAlbums.length > 0 ? 200 : 0;
   const tax = totalPrice * 0.08; // 8% tax
   const finalTotal = totalPrice + shipping + tax;
 
@@ -125,7 +125,7 @@ export const OrderSummary = ({ selectedAlbums, totalPrice, onCheckout }: OrderSu
               {selectedAlbums.map((album) => (
                 <div key={album.id} className="flex items-center justify-between text-sm">
                   <span className="truncate flex-1 mr-2">{album.title}</span>
-                  <span className="font-medium">$29.99</span>
+                  <span className="font-medium">₹2499</span>
                 </div>
               ))}
             </div>
@@ -148,20 +148,20 @@ export const OrderSummary = ({ selectedAlbums, totalPrice, onCheckout }: OrderSu
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span>Albums ({selectedAlbums.length})</span>
-                <span>${totalPrice.toFixed(2)}</span>
+                <span>₹{totalPrice.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span>Shipping</span>
-                <span>${shipping.toFixed(2)}</span>
+                <span>₹{shipping.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span>Tax</span>
-                <span>${tax.toFixed(2)}</span>
+                <span>₹{tax.toFixed(2)}</span>
               </div>
               <Separator />
               <div className="flex justify-between font-bold">
                 <span>Total</span>
-                <span>${finalTotal.toFixed(2)}</span>
+                <span>₹{finalTotal.toFixed(2)}</span>
               </div>
             </div>
 
@@ -175,7 +175,7 @@ export const OrderSummary = ({ selectedAlbums, totalPrice, onCheckout }: OrderSu
               </div>
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Truck className="h-4 w-4 text-blue-600" />
-                <span>Free shipping on orders over $50</span>
+                <span>Free shipping on orders over ₹3000</span>
               </div>
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <CreditCard className="h-4 w-4 text-purple-600" />

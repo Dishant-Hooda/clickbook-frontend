@@ -120,7 +120,7 @@ export const CartItem = ({ album, isSelected, onSelect, onEdit, onDelete }: Cart
                   </div>
                 </div>
                 <div className="text-left sm:text-right">
-                  <div className="text-base sm:text-lg font-bold">$29.99</div>
+                  <div className="text-base sm:text-lg font-bold">₹2499</div>
                   <div className="text-xs sm:text-sm text-muted-foreground">8" × 8"</div>
                 </div>
               </div>

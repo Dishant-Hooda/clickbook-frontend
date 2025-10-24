@@ -124,7 +124,7 @@ const Cart = () => {
   };
 
   const selectedAlbumsData = albums.filter(album => selectedAlbums.includes(album.id));
-  const totalPrice = selectedAlbumsData.length * 29.99; // $29.99 per album
+  const totalPrice = selectedAlbumsData.length * 2499; // $29.99 per album
 
   const checkAuth = async () => {
     const { data: { session } } = await supabase.auth.getSession();
