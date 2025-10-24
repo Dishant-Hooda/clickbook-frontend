@@ -152,7 +152,7 @@ export default function TermsPage() {
 
           <Section title="Governing Law & Jurisdiction">
             <p>
-              These Terms are governed by the laws of India. Courts located in <span className="font-medium">{/* TODO: Your City */}</span>
+              These Terms are governed by the laws of India. Courts located in <span className="font-medium">Delhi </span>
               shall have exclusive jurisdiction, subject to applicable consumer protection laws.
             </p>
           </Section>
