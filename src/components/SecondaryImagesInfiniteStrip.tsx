@@ -31,7 +31,7 @@ const DEFAULT_API =
 
 export default function SecondaryImagesInfiniteStrip({
   apiUrl = DEFAULT_API,
-  height = 200,
+  height = 400,
   speedSec = 30,
   className = "",
   gap = 16,
@@ -181,7 +181,7 @@ function SlideRow({
             src={it.image}
             alt={it.title}
             loading="lazy"
-            className="w-full h-full object-cover pointer-events-none select-none"
+            className="w-full h-full object-cover transform scale-110 pointer-events-none select-none"
             draggable={false}
           />
           {showCaptions && (it.title || it.caption) ? (

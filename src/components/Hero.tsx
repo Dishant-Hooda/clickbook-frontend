@@ -120,7 +120,7 @@ export default function Hero() {
         {/* ===================== */}
         <SecondaryImagesInfiniteStrip  
           apiUrl="https://admin.clickbook.world/api/secondary-images/?active=1&homepage=1&current=1"
-          height={220}
+          height={320}
           speedSec={28}
           showCaptions={false}
           className="rounded-xl"
