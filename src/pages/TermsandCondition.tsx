@@ -35,12 +35,7 @@ export default function TermsPage() {
         {/* Header */}
         <header className="mb-8">
           <h1 className="text-3xl font-bold tracking-tight text-gray-900">Terms & Conditions</h1>
-          <p className="mt-2 text-sm text-gray-600">
-            Effective Date: <span className="font-medium">{/* TODO: e.g., 14 Oct 2025 */}</span>
-          </p>
-          <p className="mt-1 text-sm text-gray-600">
-            Company: <span className="font-medium">{/* TODO: Your Legal Entity Name */}</span>
-          </p>
+          
         </header>
 
         {/* Intro Card */}

@@ -22,10 +22,7 @@ export default function PrivacyPolicyPage() {
       <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
         <header className="mb-8">
           <h1 className="text-3xl font-bold tracking-tight text-gray-900">Privacy Policy</h1>
-          <p className="mt-2 text-sm text-gray-600">
-            Effective Date: <span className="font-medium">{/* TODO: e.g., 14 Oct 2025 */}</span>
-          </p>
-          <p className="mt-1 text-sm text-gray-600">Last Updated: <span className="font-medium">{/* TODO */}</span></p>
+        
         </header>
 
         <div className="mb-6 rounded-xl border border-blue-100 bg-blue-50 p-4 text-blue-900">
@@ -165,13 +162,10 @@ export default function PrivacyPolicyPage() {
 
           <Section title="Grievance & contact details (India specific)">
             <p>
-              Grievance Officer: <span className="font-medium">{/* TODO: Name of Grievance Officer */}</span>
+              Grievance Officer: <span className="font-medium">(India Specific)</span>
             </p>
             <p>
-              Email: <span className="font-medium">{/* TODO: grievance@yourdomain.com */}</span>
-            </p>
-            <p>
-              Address: <span className="font-medium">{/* TODO: Full postal address */}</span>
+              Phone: <span className="font-medium">9999974261</span>
             </p>
             <p>
               For any questions, concerns, or deletion requests, please contact us. We aim to acknowledge and resolve complaints

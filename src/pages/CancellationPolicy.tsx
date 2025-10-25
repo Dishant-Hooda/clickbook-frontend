@@ -35,9 +35,6 @@ export default function RefundPolicyPage() {
         {/* Header */}
         <header className="mb-8">
           <h1 className="text-3xl font-bold tracking-tight text-gray-900">Refund & Cancellation Policy</h1>
-          <p className="mt-2 text-sm text-gray-600">
-            Effective Date: <span className="font-medium">{/* TODO: e.g., 14 Oct 2025 */}</span>
-          </p>
         </header>
 
         {/* Intro Card */}
