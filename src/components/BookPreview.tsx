@@ -1,8 +1,9 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Tables } from "@/integrations/supabase/types";
+import { renderPageToImage, parseCaptionData } from "@/lib/pageRenderer";
 
 type Album = Tables<"photo_albums">;
 type AlbumPhoto = Tables<"album_photos">;
@@ -48,6 +49,50 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
   const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
   const [isHovering, setIsHovering] = useState(false);
   const bookRef = useRef<HTMLDivElement>(null);
+  const [renderedPages, setRenderedPages] = useState<Record<number, string>>({});
+  
+  // Audio refs for page turning sounds
+  const pageFlipAudioRef = useRef<HTMLAudioElement | null>(null);
+  const pageRustleAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Initialize audio
+  useEffect(() => {
+    // Create audio elements for page sounds
+    pageFlipAudioRef.current = new Audio('/sounds/page-turn.mp3');
+    pageRustleAudioRef.current = new Audio('/sounds/page-rustle.mp3');
+    
+    // Set volume levels
+    if (pageFlipAudioRef.current) pageFlipAudioRef.current.volume = 0.4;
+    if (pageRustleAudioRef.current) pageRustleAudioRef.current.volume = 0.3;
+    
+    return () => {
+      // Cleanup
+      if (pageFlipAudioRef.current) {
+        pageFlipAudioRef.current.pause();
+        pageFlipAudioRef.current = null;
+      }
+      if (pageRustleAudioRef.current) {
+        pageRustleAudioRef.current.pause();
+        pageRustleAudioRef.current = null;
+      }
+    };
+  }, []);
+
+  // Play sound effect
+  const playPageSound = (type: 'flip' | 'rustle') => {
+    try {
+      const audio = type === 'flip' ? pageFlipAudioRef.current : pageRustleAudioRef.current;
+      if (audio) {
+        audio.currentTime = 0;
+        audio.play().catch(err => {
+          // Ignore autoplay restrictions
+          console.log('Audio playback prevented:', err);
+        });
+      }
+    } catch (error) {
+      // Silently fail if audio not available
+    }
+  };
   
   // Parse album description for styling options
   const albumConfig = album.description ? JSON.parse(album.description) : {};
@@ -93,23 +138,79 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
 
   const spreads = createSpreads();
 
+  // Render all pages when photos change
+  useEffect(() => {
+    const renderAllPages = async () => {
+      const pages: Record<number, string> = {};
+      
+      // Render each photo page
+      for (let i = 0; i < photos.length; i++) {
+        const photo = photos[i];
+        const { transformData, actualCaption, isCollage } = parseCaptionData(photo.caption);
+        
+        // Use 600x600 for cover (first photo), 400x400 for others
+        const isCover = i === 0;
+        
+        // For collages, pass the full caption JSON; for regular photos, pass just the text caption
+        const imgUrl = await renderPageToImage({
+          imageUrl: photo.image_url,
+          transformData,
+          caption: isCollage ? photo.caption : actualCaption,
+          pageColor: pageColor,
+          canvasWidth: isCover ? 600 : 400,
+          canvasHeight: isCover ? 600 : 400,
+        });
+        pages[i] = imgUrl;
+      }
+      
+      setRenderedPages(pages);
+    };
+    
+    if (photos.length > 0 && isOpen) {
+      renderAllPages();
+    }
+  }, [photos, pageColor, isOpen]);
+
   const nextSpread = () => {
     if (currentSpread < spreads.length - 1 && !isFlipping) {
       setFlipDirection('forward');
       setIsFlipping(true);
       
-      // Animate page turn
-      let angle = 0;
-      const interval = setInterval(() => {
-        angle += 18;
+      // Play page flip sound
+      playPageSound('flip');
+      
+      // Smooth page turn animation with realistic curve
+      let progress = 0;
+      const duration = 800; // ms
+      const startTime = Date.now();
+      
+      const animate = () => {
+        const elapsed = Date.now() - startTime;
+        progress = Math.min(elapsed / duration, 1);
+        
+        // Play rustle sound at midpoint
+        if (progress >= 0.5 && progress < 0.52) {
+          playPageSound('rustle');
+        }
+        
+        // Cubic easing for smooth acceleration and deceleration
+        const eased = progress < 0.5
+          ? 4 * progress * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+        
+        const angle = eased * 180;
         setPageAngle(angle);
-        if (angle >= 180) {
-          clearInterval(interval);
+        
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
           setCurrentSpread(prev => prev + 1);
           setPageAngle(0);
           setIsFlipping(false);
         }
-      }, 30);
+      };
+      
+      requestAnimationFrame(animate);
     }
   };
 
@@ -118,18 +219,41 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
       setFlipDirection('backward');
       setIsFlipping(true);
       
-      // Animate page turn
-      let angle = 0;
-      const interval = setInterval(() => {
-        angle -= 18;
+      // Play page flip sound
+      playPageSound('flip');
+      
+      // Smooth page turn animation with realistic curve
+      let progress = 0;
+      const duration = 800; // ms
+      const startTime = Date.now();
+      
+      const animate = () => {
+        const elapsed = Date.now() - startTime;
+        progress = Math.min(elapsed / duration, 1);
+        
+        // Play rustle sound at midpoint
+        if (progress >= 0.5 && progress < 0.52) {
+          playPageSound('rustle');
+        }
+        
+        // Cubic easing for smooth acceleration and deceleration
+        const eased = progress < 0.5
+          ? 4 * progress * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+        
+        const angle = -eased * 180;
         setPageAngle(angle);
-        if (angle <= -180) {
-          clearInterval(interval);
+        
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
           setCurrentSpread(prev => prev - 1);
           setPageAngle(0);
           setIsFlipping(false);
         }
-      }, 30);
+      };
+      
+      requestAnimationFrame(animate);
     }
   };
 
@@ -180,87 +304,62 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
           style={{
             ...basePageStyle,
             background: `linear-gradient(135deg, ${currentColor}, ${currentColor}dd)`,
-            padding: '24px',
+            padding: '16px',
+            display: 'flex',
+            flexDirection: 'column',
           }}
         >
-          <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+          <div style={{ textAlign: 'center', marginBottom: '12px', flexShrink: 0 }}>
             <h3 
               style={{ 
                 color: 'white',
-                fontSize: '20px',
+                fontSize: '18px',
                 fontWeight: 'bold',
-                marginBottom: '8px',
+                marginBottom: '4px',
                 fontFamily: fontOptions.find(f => f.value === selectedFont)?.family || 'serif'
               }}
             >
               {album.title}
             </h3>
-            <p style={{ color: 'rgba(255,255,255,0.8)', fontSize: '12px' }}>{albumDate}</p>
+            <p style={{ color: 'rgba(255,255,255,0.8)', fontSize: '11px' }}>{albumDate}</p>
           </div>
           
           {photos[0] && (() => {
-            let transformData = null;
+            const photoIndex = 0;
             
-            // Parse saved transformation data from caption field
-            if (photos[0].caption) {
-              try {
-                const savedData = JSON.parse(photos[0].caption);
-                if (savedData.canvasData) {
-                  transformData = savedData.canvasData;
-                }
-              } catch {
-                // Not JSON, ignore
-              }
-            }
-
-            if (transformData) {
-              return (
-                <div style={{ 
-                  flex: 1, 
-                  background: 'white', 
-                  overflow: 'hidden',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-                  position: 'relative'
-                }}>
+            return (
+              <div style={{ 
+                flex: 1, 
+                overflow: 'hidden',
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}>
+                {renderedPages[photoIndex] ? (
                   <img
-                    src={photos[0].image_url}
+                    src={renderedPages[photoIndex]}
                     alt="Cover"
                     style={{
-                      position: 'absolute',
-                      left: `${(transformData.left / 400) * 100}%`,
-                      top: `${(transformData.top / 400) * 100}%`,
-                      width: `${(transformData.width * transformData.scaleX / 400) * 100}%`,
-                      height: `${(transformData.height * transformData.scaleY / 400) * 100}%`,
-                      transform: `
-                        rotate(${transformData.angle || 0}deg)
-                        scaleX(${transformData.flipX ? -1 : 1})
-                        scaleY(${transformData.flipY ? -1 : 1})
-                      `,
-                      transformOrigin: 'center center',
-                      objectFit: 'cover'
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'contain'
                     }}
                   />
-                </div>
-              );
-            } else {
-              return (
-                <div style={{ 
-                  flex: 1, 
-                  background: 'white', 
-                  overflow: 'hidden',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
-                  <img
-                    src={photos[0].image_url}
-                    alt="Cover"
-                    style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                  />
-                </div>
-              );
-            }
+                ) : (
+                  <div style={{
+                    width: '100%',
+                    height: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#999'
+                  }}>
+                    Loading...
+                  </div>
+                )}
+              </div>
+            );
           })()}
           
           {!photos[0] && (
@@ -297,117 +396,56 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
             alignItems: 'center',
             justifyContent: 'center',
             textAlign: 'center' as const,
+            display: 'flex',
+            flexDirection: 'column',
           }}
         >
-          <div style={{ marginBottom: '32px' }}>
+          <div style={{ marginBottom: '16px' }}>
             <h3 
               style={{ 
                 color: 'white',
-                fontSize: '24px',
+                fontSize: '48px',
                 fontWeight: 'bold',
                 marginBottom: '16px',
-                fontFamily: fontOptions.find(f => f.value === selectedFont)?.family || 'serif'
-              }}
-            >
-              The End
-            </h3>
-            <p style={{ color: 'rgba(255,255,255,0.9)', fontSize: '14px', marginBottom: '8px' }}>
-              Thank you for viewing our memories
-            </p>
-            <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '12px' }}>{albumDate}</p>
-          </div>
-          
-          <div style={{ marginTop: 'auto' }}>
-            <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: '10px', marginBottom: '8px' }}>
-              Created with
-            </div>
-            <div 
-              style={{ 
-                color: 'white',
-                fontSize: '16px',
-                fontWeight: 'bold',
-                fontFamily: fontOptions.find(f => f.value === selectedFont)?.family || 'serif'
+                fontFamily: 'cursive'
               }}
             >
               ClickBook
-            </div>
+            </h3>
+            <p style={{ color: 'rgba(255,255,255,0.9)', fontSize: '18px' }}>
+              Creating memories that last forever
+            </p>
           </div>
         </div>
       );
     }
 
     if (pageData && typeof pageData === 'object') {
-      // Parse saved transformation data from caption field
-      let transformData = null;
-      let actualCaption = '';
+      // Use pre-rendered page image
+      const photoIndex = photos.findIndex(p => p.id === pageData.id);
       
-      if (pageData.caption) {
-        try {
-          const savedData = JSON.parse(pageData.caption);
-          if (savedData.canvasData) {
-            transformData = savedData.canvasData;
-            actualCaption = savedData.caption || '';
-          } else {
-            actualCaption = pageData.caption;
-          }
-        } catch {
-          actualCaption = pageData.caption;
-        }
-      }
-
       return (
         <div style={basePageStyle}>
-          <div style={{ width: '100%', height: '100%', position: 'relative', overflow: 'hidden' }}>
-            {transformData ? (
-              <img
-                src={pageData.image_url}
-                alt="Photo"
-                style={{
-                  position: 'absolute',
-                  left: `${(transformData.left / 400) * 100}%`,
-                  top: `${(transformData.top / 400) * 100}%`,
-                  width: `${(transformData.width * transformData.scaleX / 400) * 100}%`,
-                  height: `${(transformData.height * transformData.scaleY / 400) * 100}%`,
-                  transform: `
-                    rotate(${transformData.angle || 0}deg)
-                    scaleX(${transformData.flipX ? -1 : 1})
-                    scaleY(${transformData.flipY ? -1 : 1})
-                  `,
-                  transformOrigin: 'center center',
-                  objectFit: 'cover'
-                }}
-              />
-            ) : (
-              <img
-                src={pageData.image_url}
-                alt="Photo"
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'contain'
-                }}
-              />
-            )}
-          </div>
-          
-          {actualCaption && (
+          {renderedPages[photoIndex] ? (
+            <img
+              src={renderedPages[photoIndex]}
+              alt="Photo"
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'contain'
+              }}
+            />
+          ) : (
             <div style={{
-              position: 'absolute',
-              bottom: 0,
-              left: 0,
-              right: 0,
-              padding: '12px',
-              background: `${pageColor}dd`,
-              borderTop: '1px solid #e5e7eb'
+              width: '100%',
+              height: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#999'
             }}>
-              <p style={{
-                fontSize: '12px',
-                textAlign: 'center',
-                margin: 0,
-                color: pageColor === '#000000' || pageColor === '#8b4513' || pageColor === '#1e3a8a' ? '#ffffff' : '#000000'
-              }}>
-                {actualCaption}
-              </p>
+              Loading...
             </div>
           )}
         </div>
@@ -482,43 +520,90 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
                   <>
                     {/* Left Page */}
                     <div 
-                      className="transition-transform duration-300 hover:scale-105 w-full max-w-[400px]"
+                      className="relative w-full max-w-[400px]"
                       style={{
-                        transform: `rotateY(${5 + (isFlipping && flipDirection === 'backward' ? pageAngle : 0) + (isHovering ? mousePosition.x * 3 : 0)}deg) translateZ(2px)`,
+                        transform: `
+                          rotateY(${5 + (isFlipping && flipDirection === 'backward' ? pageAngle : 0) + (isHovering ? mousePosition.x * 3 : 0)}deg) 
+                          translateZ(${isFlipping && flipDirection === 'backward' ? Math.abs(pageAngle) / 90 * 20 : 2}px)
+                          scale(${isFlipping && flipDirection === 'backward' ? 1 + Math.abs(pageAngle) / 900 : 1})
+                        `,
                         transformOrigin: 'right center',
-                        transition: isFlipping ? 'none' : 'transform 0.3s ease-out',
-                        cursor: 'pointer'
+                        transition: isFlipping ? 'none' : 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                        cursor: 'pointer',
+                        filter: isFlipping && flipDirection === 'backward' 
+                          ? `brightness(${1 - Math.abs(pageAngle) / 360})`
+                          : 'none'
                       }}
                     >
                       {currentSpreadData.left && renderPage(currentSpreadData.left, 'left')}
+                      
+                      {/* Paper curl shadow on left page when flipping backward */}
+                      {isFlipping && flipDirection === 'backward' && (
+                        <div 
+                          className="absolute inset-0 pointer-events-none rounded-lg"
+                          style={{
+                            background: `linear-gradient(to left, 
+                              rgba(0,0,0,${Math.abs(pageAngle) / 180 * 0.3}) 0%, 
+                              transparent ${Math.abs(pageAngle) / 2}%)`,
+                            opacity: Math.abs(pageAngle) / 180
+                          }}
+                        />
+                      )}
                     </div>
                     
                     {/* Right Page */}
                     <div 
-                      className="transition-transform duration-300 hover:scale-105 w-full max-w-[400px]"
+                      className="relative w-full max-w-[400px]"
                       style={{
-                        transform: `rotateY(${-5 + (isFlipping && flipDirection === 'forward' ? pageAngle : 0) + (isHovering ? mousePosition.x * -3 : 0)}deg) translateZ(2px)`,
+                        transform: `
+                          rotateY(${-5 + (isFlipping && flipDirection === 'forward' ? pageAngle : 0) + (isHovering ? mousePosition.x * -3 : 0)}deg) 
+                          translateZ(${isFlipping && flipDirection === 'forward' ? Math.abs(pageAngle) / 90 * 20 : 2}px)
+                          scale(${isFlipping && flipDirection === 'forward' ? 1 + Math.abs(pageAngle) / 900 : 1})
+                        `,
                         transformOrigin: 'left center',
-                        transition: isFlipping ? 'none' : 'transform 0.3s ease-out',
-                        cursor: 'pointer'
+                        transition: isFlipping ? 'none' : 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                        cursor: 'pointer',
+                        filter: isFlipping && flipDirection === 'forward' 
+                          ? `brightness(${1 - Math.abs(pageAngle) / 360})`
+                          : 'none'
                       }}
                     >
                       {currentSpreadData.right && renderPage(currentSpreadData.right, 'right')}
+                      
+                      {/* Paper curl shadow on right page when flipping forward */}
+                      {isFlipping && flipDirection === 'forward' && (
+                        <div 
+                          className="absolute inset-0 pointer-events-none rounded-lg"
+                          style={{
+                            background: `linear-gradient(to right, 
+                              rgba(0,0,0,${Math.abs(pageAngle) / 180 * 0.3}) 0%, 
+                              transparent ${Math.abs(pageAngle) / 2}%)`,
+                            opacity: Math.abs(pageAngle) / 180
+                          }}
+                        />
+                      )}
                     </div>
                   </>
                 )}
               </div>
 
-              {/* Page Turning Effect Overlay */}
+              {/* Page Turning Effect Overlay - Enhanced with curl shadow */}
               {isFlipping && (
                 <div 
                   className="absolute inset-0 pointer-events-none"
                   style={{
                     background: flipDirection === 'forward' 
-                      ? `linear-gradient(${90 + pageAngle/2}deg, transparent 0%, rgba(255,255,255,0.3) ${50 + Math.abs(pageAngle)/4}%, transparent 100%)`
-                      : `linear-gradient(${-90 + pageAngle/2}deg, transparent 0%, rgba(255,255,255,0.3) ${50 + Math.abs(pageAngle)/4}%, transparent 100%)`,
+                      ? `radial-gradient(ellipse at ${100 - Math.abs(pageAngle) / 2}% center, 
+                          rgba(0,0,0,${Math.abs(pageAngle) / 180 * 0.4}) 0%, 
+                          rgba(255,255,255,${Math.abs(pageAngle) / 180 * 0.2}) ${30 + Math.abs(pageAngle) / 6}%, 
+                          transparent ${50 + Math.abs(pageAngle) / 4}%)`
+                      : `radial-gradient(ellipse at ${Math.abs(pageAngle) / 2}% center, 
+                          rgba(0,0,0,${Math.abs(pageAngle) / 180 * 0.4}) 0%, 
+                          rgba(255,255,255,${Math.abs(pageAngle) / 180 * 0.2}) ${30 + Math.abs(pageAngle) / 6}%, 
+                          transparent ${50 + Math.abs(pageAngle) / 4}%)`,
                     borderRadius: '8px',
-                    opacity: Math.abs(pageAngle) / 180
+                    opacity: Math.abs(pageAngle) / 180,
+                    mixBlendMode: 'multiply'
                   }}
                 />
               )}

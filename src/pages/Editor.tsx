@@ -14,7 +14,8 @@ import {
   Palette,
   ShoppingCart,
   Download,
-  GripVertical
+  Image,
+  Maximize2
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -22,6 +23,7 @@ import { Tables } from "@/integrations/supabase/types";
 import { CoverEditor } from "@/components/CoverEditor";
 import { BookPreview } from "@/components/BookPreview";
 import { PhotoGalleryModal } from "@/components/PhotoGalleryModal";
+import { renderPageToImage, parseCaptionData } from "@/lib/pageRenderer";
 
 type Album = Tables<"photo_albums">;
 type AlbumPhoto = Tables<"album_photos">;
@@ -47,6 +49,12 @@ const colorOptions = [
   { value: "snow", label: "Snow", color: "#FFFFFF" },
   { value: "sage", label: "Sage", color: "#84CC16" },
   { value: "daydream", label: "Daydream", color: "#60A5FA" },
+  { value: "soft", label: "Soft", color: "#F472B6" },
+  { value: "desert", label: "Desert", color: "#A3A3A3" },
+  { value: "mint", label: "Mint", color: "#10B981" },
+  { value: "black", label: "Black", color: "#000000" },
+  { value: "navy", label: "Navy", color: "#1E3A8A" },
+  { value: "emerald", label: "Emerald", color: "#059669" },
 ];
 
 // Helper function to create individual pages (1 photo per page initially) + last page
@@ -84,6 +92,7 @@ const Editor = () => {
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [isLongPress, setIsLongPress] = useState(false);
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
+  const [renderedThumbnails, setRenderedThumbnails] = useState<Record<number, string>>({});
 
   useEffect(() => {
     if (!albumId) {
@@ -93,6 +102,50 @@ const Editor = () => {
 
     loadAlbumData();
   }, [albumId]);
+
+  // Render thumbnails when photos change
+  useEffect(() => {
+    const renderThumbnails = async () => {
+      const pages = createIndividualPages(photos);
+      const thumbnails: Record<number, string> = {};
+      
+      for (let i = 0; i < pages.length; i++) {
+        const pagePhotos = pages[i];
+        const isLastPage = i === pages.length - 1;
+        
+        if (isLastPage) {
+          // Render last page with branding
+          const imgUrl = await renderPageToImage({
+            imageUrl: '',
+            pageColor: colorOptions.find(c => c.value === selectedColor)?.color || '#1E40AF',
+            isLastPage: true,
+            canvasWidth: 600,
+            canvasHeight: 600,
+          });
+          thumbnails[i] = imgUrl;
+        } else if (pagePhotos.length > 0) {
+          const photo = pagePhotos[0];
+      const { transformData, actualCaption } = parseCaptionData(photo.caption);
+
+      const imgUrl = await renderPageToImage({
+        imageUrl: photo.image_url,
+        transformData,
+        caption: photo.caption, // Pass raw caption for collage detection
+        pageColor: pageColor,
+        canvasWidth: 600,
+        canvasHeight: 600,
+      });
+          thumbnails[i] = imgUrl;
+        }
+      }
+      
+      setRenderedThumbnails(thumbnails);
+    };
+    
+    if (photos.length > 0) {
+      renderThumbnails();
+    }
+  }, [photos, pageColor, selectedColor]);
 
   const loadAlbumData = async () => {
     try {
@@ -466,24 +519,25 @@ const Editor = () => {
       const [movedPhoto] = reorderedPhotos.splice(fromIndex, 1);
       reorderedPhotos.splice(toIndex, 0, movedPhoto);
 
-      // Update sort_order for all affected photos
-      const updates = reorderedPhotos.map((photo, index) => ({
-        id: photo.id,
-        sort_order: index,
-      }));
-
-      // Update in database
-      for (const update of updates) {
-        const { error } = await supabase
-          .from('album_photos')
-          .update({ sort_order: update.sort_order })
-          .eq('id', update.id);
-
-        if (error) throw error;
-      }
-
-      // Update local state
+      // Optimistically update UI immediately
       setPhotos(reorderedPhotos);
+
+      // Update sort_order for all photos in parallel for fast performance
+      const updatePromises = reorderedPhotos.map((photo, index) => 
+        supabase
+          .from('album_photos')
+          .update({ sort_order: index })
+          .eq('id', photo.id)
+      );
+
+      // Execute all updates in parallel
+      const results = await Promise.all(updatePromises);
+      
+      // Check for any errors
+      const errors = results.filter(r => r.error);
+      if (errors.length > 0) {
+        throw new Error('Failed to update some pages');
+      }
 
       toast({
         title: "Pages Reordered",
@@ -491,6 +545,8 @@ const Editor = () => {
       });
     } catch (error) {
       console.error('Error reordering pages:', error);
+      // Reload to restore correct order
+      await loadAlbumData();
       toast({
         title: "Reorder Failed",
         description: "Failed to reorder pages. Please try again.",
@@ -532,28 +588,28 @@ const Editor = () => {
     <div className="min-h-screen bg-gradient-to-br from-background via-primary/5 to-accent/10">
       {/* Header */}
       <div className="border-b bg-background/50 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Button variant="ghost" onClick={() => navigate('/')}>
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
+        <div className="container mx-auto px-2 sm:px-4 py-3 sm:py-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-0">
+            <div className="flex items-center gap-2 sm:gap-4 w-full sm:w-auto">
+              <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
+                <ArrowLeft className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Back</span>
               </Button>
-              <div>
-                <h1 className="text-2xl font-bold">{album.title}</h1>
-                <p className="text-sm text-muted-foreground">
+              <div className="flex-1">
+                <h1 className="text-xl sm:text-2xl font-bold">{album.title}</h1>
+                <p className="text-xs sm:text-sm text-muted-foreground">
                   {photos.length} photo{photos.length === 1 ? '' : 's'} • {pages.length} page{pages.length === 1 ? '' : 's'}
                 </p>
               </div>
             </div>
             
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
               <Button variant="outline" size="sm" onClick={() => {
                 // Refresh album data before opening preview to show latest edited images
                 loadAlbumData().then(() => setBookPreviewOpen(true));
               }}>
-                <Eye className="h-4 w-4 mr-2" />
-                Preview
+                <Eye className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Preview</span>
               </Button>
               <Button 
                 variant="outline" 
@@ -561,13 +617,13 @@ const Editor = () => {
                 onClick={handleDownloadPdf}
                 disabled={generatingPdf || photos.length === 0}
               >
-                <Download className="h-4 w-4 mr-2" />
-                {generatingPdf ? "Generating..." : "Download PDF"}
+                <Download className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">{generatingPdf ? "Generating..." : "Download PDF"}</span>
               </Button>
               <Button 
                 size="sm" 
                 onClick={() => navigate('/cart')}
-                className="bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70"
+                className="bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 flex-1 sm:flex-none"
               >
                 <ShoppingCart className="h-4 w-4 mr-2" />
                 Order Now
@@ -577,22 +633,22 @@ const Editor = () => {
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-8 max-w-6xl">
+      <div className="container mx-auto px-2 sm:px-4 py-4 sm:py-8 max-w-6xl">
         {/* Book Cover Preview */}
         <div className="mb-12">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-bold">Book Cover</h2>
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 sm:mb-6 gap-3 sm:gap-0">
+            <h2 className="text-xl sm:text-2xl font-bold">Book Cover</h2>
             <Button variant="outline" size="sm" onClick={() => setCoverEditorOpen(true)}>
               <Edit3 className="h-4 w-4 mr-2" />
               Edit Cover
             </Button>
           </div>
           
-          <div className="flex justify-center mb-8">
-            <div className="relative">
+          <div className="flex justify-center mb-6 sm:mb-8">
+            <div className="relative w-full max-w-sm sm:max-w-md">
               {/* Book Cover */}
               <div 
-                className="w-96 h-80 rounded-lg shadow-2xl overflow-hidden border-4 border-white"
+                className="w-full aspect-[4/5] sm:w-96 sm:h-80 rounded-lg shadow-2xl overflow-hidden border-4 border-white"
                 style={{
                   background: coverLayout === 'cover' || coverLayout === 'contain'
                     ? '#FFFFFF'
@@ -602,10 +658,10 @@ const Editor = () => {
               >
                 {/* Classic Layout - Title on Top */}
                 {coverLayout === 'classic' && (
-                  <div className="p-6 h-full flex flex-col">
-                    <div className="text-center mb-4">
+                  <div className="p-4 sm:p-6 h-full flex flex-col">
+                    <div className="text-center mb-3 sm:mb-4">
                       <h3 
-                        className="text-2xl font-bold mb-2"
+                        className="text-lg sm:text-2xl font-bold mb-2"
                         style={{ 
                           color: currentTextColor,
                           fontFamily: fontOptions.find(f => f.value === selectedFont)?.family || 'serif'
@@ -614,47 +670,24 @@ const Editor = () => {
                         {album.title}
                       </h3>
                       {showDate && (
-                        <p className="text-sm opacity-80" style={{ color: currentTextColor }}>
+                        <p className="text-xs sm:text-sm opacity-80" style={{ color: currentTextColor }}>
                           {albumDate}
                         </p>
                       )}
                     </div>
                     
                     {coverPhoto && (() => {
-                      let transformData = null;
+                      // Use the rendered thumbnail which correctly applies all transformations
+                      const coverPhotoIndex = photos.findIndex(p => p.id === coverPhoto.id);
+                      const renderedImage = renderedThumbnails[coverPhotoIndex];
                       
-                      // Parse saved transformation data from caption field
-                      if (coverPhoto.caption) {
-                        try {
-                          const savedData = JSON.parse(coverPhoto.caption);
-                          if (savedData.canvasData) {
-                            transformData = savedData.canvasData;
-                          }
-                        } catch {
-                          // Not JSON, ignore
-                        }
-                      }
-
-                      if (transformData) {
+                      if (renderedImage) {
                         return (
-                          <div className="flex-1 bg-white overflow-hidden shadow-lg relative">
+                          <div className="flex-1 overflow-hidden shadow-lg relative">
                             <img
-                              src={coverPhoto.image_url}
+                              src={renderedImage}
                               alt="Cover"
-                              style={{
-                                position: 'absolute',
-                                left: `${(transformData.left / 576) * 100}%`,
-                                top: `${(transformData.top / 384) * 100}%`,
-                                width: `${(transformData.width * transformData.scaleX / 576) * 100}%`,
-                                height: `${(transformData.height * transformData.scaleY / 384) * 100}%`,
-                                transform: `
-                                  rotate(${transformData.angle || 0}deg)
-                                  scaleX(${transformData.flipX ? -1 : 1})
-                                  scaleY(${transformData.flipY ? -1 : 1})
-                                `,
-                                transformOrigin: 'center center',
-                                objectFit: 'cover'
-                              }}
+                              className="w-full h-full object-contain"
                             />
                           </div>
                         );
@@ -674,26 +707,36 @@ const Editor = () => {
                 )}
 
                 {/* Cover - Full Cover Image */}
-                {coverLayout === 'cover' && coverPhoto && (
-                  <div className="h-full">
-                    <img
-                      src={coverPhoto.image_url}
-                      alt="Cover"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                )}
+                {coverLayout === 'cover' && coverPhoto && (() => {
+                  const coverPhotoIndex = photos.findIndex(p => p.id === coverPhoto.id);
+                  const renderedImage = renderedThumbnails[coverPhotoIndex];
+                  
+                  return (
+                    <div className="h-full">
+                      <img
+                        src={renderedImage || coverPhoto.image_url}
+                        alt="Cover"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  );
+                })()}
 
                 {/* Contain - Image Only Without Title */}
-                {coverLayout === 'contain' && coverPhoto && (
-                  <div className="h-full bg-white p-6">
-                    <img
-                      src={coverPhoto.image_url}
-                      alt="Cover"
-                      className="w-full h-full object-contain"
-                    />
-                  </div>
-                )}
+                {coverLayout === 'contain' && coverPhoto && (() => {
+                  const coverPhotoIndex = photos.findIndex(p => p.id === coverPhoto.id);
+                  const renderedImage = renderedThumbnails[coverPhotoIndex];
+                  
+                  return (
+                    <div className="h-full bg-white p-6">
+                      <img
+                        src={renderedImage || coverPhoto.image_url}
+                        alt="Cover"
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -701,7 +744,7 @@ const Editor = () => {
           {/* Cover Layout Selection */}
           <div className="mb-6">
             <Label className="text-sm font-medium mb-3 block">Cover Layout</Label>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
               {/* Classic Layout */}
               <button
                 onClick={async () => {
@@ -722,32 +765,20 @@ const Editor = () => {
                 className={`border-2 rounded-lg overflow-hidden transition-all ${
                   coverLayout === 'classic' 
                     ? 'border-primary bg-primary/5' 
-                    : 'border-gray-200 hover:border-gray-300'
+                    : 'border-border hover:border-border/60'
                 }`}
               >
-                <div className="h-32 bg-gray-100 relative">
-                  {coverPhoto && (
-                    <div className="h-full flex flex-col" style={{ backgroundColor: colorOptions.find(c => c.value === selectedColor)?.color || '#1E40AF' }}>
-                      <div className="p-2 text-center">
-                        <div className="text-xs font-bold mb-1" style={{ color: currentTextColor }}>Title</div>
-                      </div>
-                      <div className="flex-1 mx-2 mb-2 bg-white/90">
-                        <img src={coverPhoto.image_url} alt="" className="w-full h-full object-contain" />
-                      </div>
+                <div className="h-28 sm:h-32 bg-muted/50 flex items-center justify-center p-4">
+                  <div className="w-full h-full flex flex-col gap-2">
+                    <div className="h-8 bg-primary/80 rounded flex items-center justify-center">
+                      <span className="text-[10px] font-semibold text-primary-foreground">Title</span>
                     </div>
-                  )}
-                  {!coverPhoto && (
-                    <div className="h-full flex flex-col" style={{ backgroundColor: colorOptions.find(c => c.value === selectedColor)?.color || '#1E40AF' }}>
-                      <div className="p-2 text-center">
-                        <div className="text-xs font-bold mb-1" style={{ color: currentTextColor }}>Title</div>
-                      </div>
-                      <div className="flex-1 mx-2 mb-2 bg-white/20 border border-dashed border-white/40"></div>
-                    </div>
-                  )}
+                    <div className="flex-1 bg-background border-2 border-dashed border-border rounded"></div>
+                  </div>
                 </div>
-                <div className="p-3 bg-white">
-                  <div className="text-sm font-semibold mb-1">Title on Top</div>
-                  <div className="text-xs text-muted-foreground">Title at top, image below</div>
+                <div className="p-2.5 sm:p-3 bg-background">
+                  <div className="text-xs sm:text-sm font-semibold mb-0.5">Title on Top</div>
+                  <div className="text-[10px] sm:text-xs text-muted-foreground">Title at top, image below</div>
                 </div>
               </button>
 
@@ -771,21 +802,15 @@ const Editor = () => {
                 className={`border-2 rounded-lg overflow-hidden transition-all ${
                   coverLayout === 'cover' 
                     ? 'border-primary bg-primary/5' 
-                    : 'border-gray-200 hover:border-gray-300'
+                    : 'border-border hover:border-border/60'
                 }`}
               >
-                <div className="h-32 bg-gray-100 relative">
-                  {coverPhoto ? (
-                    <img src={coverPhoto.image_url} alt="" className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="h-full bg-gray-300 flex items-center justify-center">
-                      <span className="text-xs text-gray-500">No image</span>
-                    </div>
-                  )}
+                <div className="h-28 sm:h-32 bg-gradient-to-br from-primary/60 to-primary/40 flex items-center justify-center">
+                  <Image className="w-8 h-8 sm:w-10 sm:h-10 text-primary-foreground/80" />
                 </div>
-                <div className="p-3 bg-white">
-                  <div className="text-sm font-semibold mb-1">Cover</div>
-                  <div className="text-xs text-muted-foreground">Full cover image (fills entire page)</div>
+                <div className="p-2.5 sm:p-3 bg-background">
+                  <div className="text-xs sm:text-sm font-semibold mb-0.5">Cover</div>
+                  <div className="text-[10px] sm:text-xs text-muted-foreground">Full cover image</div>
                 </div>
               </button>
 
@@ -809,36 +834,30 @@ const Editor = () => {
                 className={`border-2 rounded-lg overflow-hidden transition-all ${
                   coverLayout === 'contain' 
                     ? 'border-primary bg-primary/5' 
-                    : 'border-gray-200 hover:border-gray-300'
+                    : 'border-border hover:border-border/60'
                 }`}
               >
-                <div className="h-32 bg-gray-100 relative">
-                  {coverPhoto ? (
-                    <div className="h-full bg-white p-2">
-                      <img src={coverPhoto.image_url} alt="" className="w-full h-full object-contain" />
-                    </div>
-                  ) : (
-                    <div className="h-full bg-white flex items-center justify-center">
-                      <span className="text-xs text-gray-500">No image</span>
-                    </div>
-                  )}
+                <div className="h-28 sm:h-32 bg-muted/50 flex items-center justify-center p-6">
+                  <div className="w-full h-full border-2 border-border rounded bg-background flex items-center justify-center">
+                    <Maximize2 className="w-6 h-6 sm:w-8 sm:h-8 text-muted-foreground" />
+                  </div>
                 </div>
-                <div className="p-3 bg-white">
-                  <div className="text-sm font-semibold mb-1">Contain (No Title)</div>
-                  <div className="text-xs text-muted-foreground">Image contained without title</div>
+                <div className="p-2.5 sm:p-3 bg-background">
+                  <div className="text-xs sm:text-sm font-semibold mb-0.5">Contain</div>
+                  <div className="text-[10px] sm:text-xs text-muted-foreground">Image contained, no title</div>
                 </div>
               </button>
             </div>
           </div>
 
           {/* Cover Settings */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
             <Card>
-              <CardContent className="p-4">
-                <Label className="text-sm font-medium mb-3 block">Book Title ({album.title.length}/50)</Label>
+              <CardContent className="p-3 sm:p-4">
+                <Label className="text-sm font-medium mb-3 block">Book Title ({album.title.length}/30)</Label>
                 <Input
                   value={album.title}
-                  onChange={(e) => setAlbum(prev => prev ? { ...prev, title: e.target.value.slice(0, 50) } : null)}
+                  onChange={(e) => setAlbum(prev => prev ? { ...prev, title: e.target.value.slice(0, 30) } : null)}
                   onBlur={() => updateAlbum({ title: album.title })}
                   className="w-full"
                 />
@@ -846,9 +865,9 @@ const Editor = () => {
             </Card>
 
             <Card>
-              <CardContent className="p-4">
+              <CardContent className="p-3 sm:p-4">
                 <Label className="text-sm font-medium mb-3 block">Font Style</Label>
-                <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto">
                   {fontOptions.map((font) => (
                     <Button
                       key={font.value}
@@ -881,7 +900,7 @@ const Editor = () => {
             </Card>
 
             <Card>
-              <CardContent className="p-4">
+              <CardContent className="p-3 sm:p-4">
                 <Label className="text-sm font-medium mb-3 block flex items-center gap-2">
                   <Calendar className="h-4 w-4" />
                   Date (Optional)
@@ -943,12 +962,12 @@ const Editor = () => {
 
           {/* Color Palette */}
           <Card className="mt-4">
-            <CardContent className="p-4">
+            <CardContent className="p-3 sm:p-4">
               <Label className="text-sm font-medium mb-3 block flex items-center gap-2">
                 <Palette className="h-4 w-4" />
                 Color
               </Label>
-              <div className="grid grid-cols-9 gap-3">
+              <div className="grid grid-cols-6 sm:grid-cols-9 gap-2 sm:gap-3">
                 {colorOptions.map((color) => (
                   <button
                     key={color.value}
@@ -984,9 +1003,8 @@ const Editor = () => {
           <div className="flex items-start justify-between mb-6">
             <div>
               <h2 className="text-2xl font-bold mb-2">Pages</h2>
-              <p className="text-sm text-muted-foreground flex items-center gap-2">
-                <GripVertical className="h-4 w-4" />
-                Long press and drag to reorder pages
+              <p className="text-sm text-muted-foreground">
+                Long press any page to drag and reorder
               </p>
             </div>
           </div>
@@ -999,7 +1017,7 @@ const Editor = () => {
               </Button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {pages.map((pagePhotos, pageIndex) => {
                 const isLastPage = pageIndex === pages.length - 1;
                 const isDragging = draggedIndex === pageIndex;
@@ -1042,82 +1060,16 @@ const Editor = () => {
                     }}
                   >
                     <CardContent className="p-4 relative">
-                      {!isLastPage && (
-                        <div className="absolute top-2 right-2 z-10 bg-background/80 rounded-full p-1 opacity-60 hover:opacity-100 transition-opacity">
-                          <GripVertical className="h-4 w-4 text-muted-foreground" />
-                        </div>
-                      )}
-                      <div className="aspect-[3/2] bg-gray-100 overflow-hidden mb-3 border-2 border-gray-200">
-                        {isLastPage ? (
-                          <div 
-                            className="w-full h-full flex flex-col items-center justify-center text-white relative overflow-hidden"
-                            style={{
-                              background: `linear-gradient(135deg, ${colorOptions.find(c => c.value === selectedColor)?.color || '#1E40AF'}, ${colorOptions.find(c => c.value === selectedColor)?.color || '#1E40AF'}dd)`,
-                            }}
-                          >
-                            <div className="text-center z-10">
-                              <div className="text-3xl font-bold mb-2"
-                                style={{ fontFamily: fontOptions.find(f => f.value === selectedFont)?.family || 'serif' }}
-                              >
-                                ClickBook
-                              </div>
-                              <div className="text-sm opacity-90">Creating memories that last forever</div>
-                            </div>
-                          </div>
-                        ) : pagePhotos[0] ? (
-                          (() => {
-                            const photo = pagePhotos[0];
-                            let transformData = null;
-                            
-                            // Parse saved transformation data from caption field
-                            if (photo.caption) {
-                              try {
-                                const savedData = JSON.parse(photo.caption);
-                                if (savedData.canvasData) {
-                                  transformData = savedData.canvasData;
-                                }
-                              } catch {
-                                // Not JSON, ignore
-                              }
-                            }
-
-                            if (transformData) {
-                              return (
-                                <div className="w-full h-full relative overflow-hidden" style={{ backgroundColor: pageColor }}>
-                                  <img
-                                    src={photo.image_url}
-                                    alt={`Page ${pageIndex + 1}`}
-                                     style={{
-                                      position: 'absolute',
-                                      left: `${(transformData.left / 576) * 100}%`,
-                                      top: `${(transformData.top / 384) * 100}%`,
-                                      width: `${(transformData.width * transformData.scaleX / 576) * 100}%`,
-                                      height: `${(transformData.height * transformData.scaleY / 384) * 100}%`,
-                                      transform: `
-                                        rotate(${transformData.angle || 0}deg)
-                                        scaleX(${transformData.flipX ? -1 : 1})
-                                        scaleY(${transformData.flipY ? -1 : 1})
-                                      `,
-                                      transformOrigin: 'center center',
-                                      objectFit: 'cover'
-                                    }}
-                                  />
-                                </div>
-                              );
-                            } else {
-                              return (
-                                <img
-                                  src={photo.image_url}
-                                  alt={`Page ${pageIndex + 1}`}
-                                  className="w-full h-full object-cover"
-                                  style={{ backgroundColor: pageColor }}
-                                />
-                              );
-                            }
-                          })()
+                      <div className="aspect-square bg-white overflow-hidden mb-3 rounded-lg shadow-sm">
+                        {renderedThumbnails[pageIndex] ? (
+                          <img
+                            src={renderedThumbnails[pageIndex]}
+                            alt={`Page ${pageIndex + 1}`}
+                            className="w-full h-full object-cover"
+                          />
                         ) : (
                           <div className="w-full h-full bg-gray-100 flex items-center justify-center">
-                            <span className="text-gray-400">Empty Page</span>
+                            <span className="text-gray-400">Loading...</span>
                           </div>
                         )}
                       </div>

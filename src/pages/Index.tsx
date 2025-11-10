@@ -9,6 +9,7 @@ import Collections3D from "@/components/Collection3D"; // <-- new
 import ClickbookShowcase from "@/components/ClickBookShowCase";
 import HowItWorks from "@/components/HowItWorks";
 import ReviewsSection from "@/components/ReviewsSection";
+import VideosSection from "@/components/VideoSection";
 
 // import SecondaryImagesInfiniteStrip from "@/components/SecondaryImagesInfiniteStrip";
 // (No need to import Carousel3D directly here unless you want to)
@@ -34,7 +35,7 @@ const Index = () => {
         // tweak accent color by swapping the tailwind color token:
         accentClass="emerald-400" // or "teal-400", "cyan-400", etc.
       />
-
+      <VideosSection />
       <ReviewsSection />
       <Footer />
       <OfferModal isOpen={isTriggered} onClose={dismiss} />

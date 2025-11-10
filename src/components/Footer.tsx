@@ -5,6 +5,7 @@ import {
   Twitter,
   Mail,
   Phone,
+  Youtube,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,16 +26,43 @@ const Footer = () => {
               Transform your digital memories into beautiful, personalized photo albums.
               High-quality printing with fast delivery across India.
             </p>
+
+            {/* Social Links */}
             <div className="flex space-x-3">
-              <Button variant="ghost" size="icon" className="hover:text-primary">
-                <Instagram className="h-4 w-4" />
-              </Button>
-              <Button variant="ghost" size="icon" className="hover:text-primary">
-                <Facebook className="h-4 w-4" />
-              </Button>
-              <Button variant="ghost" size="icon" className="hover:text-primary">
-                <Twitter className="h-4 w-4" />
-              </Button>
+              {[
+                {
+                  icon: <Instagram className="h-4 w-4" />,
+                  href: "https://www.instagram.com/clickbookworld/",
+                  label: "Instagram",
+                },
+                {
+                  icon: <Facebook className="h-4 w-4" />,
+                  href: "https://www.facebook.com/profile.php?id=61583612152278",
+                  label: "Facebook",
+                },
+                {
+                  icon: <Twitter className="h-4 w-4" />,
+                  href: "https://x.com/clickbookworld",
+                  label: "Twitter / X",
+                },
+                {
+                  icon: <Youtube className="h-4 w-4" />,
+                  href: "https://www.youtube.com/@clickbookworld",
+                  label: "YouTube",
+                },
+              ].map((item, idx) => (
+                <a
+                  key={idx}
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={item.label}
+                  className="flex items-center justify-center h-9 w-9 rounded-full bg-transparent border border-gray-200 text-gray-600 
+                             hover:bg-[#16A249] hover:text-white transition-all duration-300"
+                >
+                  {item.icon}
+                </a>
+              ))}
             </div>
           </div>
 
@@ -48,8 +76,6 @@ const Footer = () => {
               >
                 Create Album
               </Link>
-           
-             
             </div>
           </div>
 
@@ -63,7 +89,6 @@ const Footer = () => {
               >
                 FAQs
               </Link>
-             
               <Link
                 to="/shipping"
                 className="block text-sm text-muted-foreground hover:text-primary transition-colors"
@@ -128,6 +153,20 @@ const Footer = () => {
           <div className="text-sm text-muted-foreground">
             © {new Date().getFullYear()} ClickBook. All rights reserved.
           </div>
+
+          {/* Made with Love by Stork */}
+          <div className="text-xs text-muted-foreground">
+            Made with <span className="text-rose-500">❤️</span> by{" "}
+            <a
+              href="https://stork.studio"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary hover:underline font-medium"
+            >
+              Stork
+            </a>
+          </div>
+
           <div className="flex space-x-6 text-sm">
             <Link
               to="/privacy"

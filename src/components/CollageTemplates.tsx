@@ -26,49 +26,49 @@ const COLLAGE_TEMPLATES: CollageTemplate[] = [
     id: "2x2-grid",
     name: "2x2 Grid",
     slots: [
-      { x: 0, y: 0, width: 288, height: 192 },
-      { x: 288, y: 0, width: 288, height: 192 },
-      { x: 0, y: 192, width: 288, height: 192 },
-      { x: 288, y: 192, width: 288, height: 192 },
+      { x: 0, y: 0, width: 300, height: 300 },
+      { x: 300, y: 0, width: 300, height: 300 },
+      { x: 0, y: 300, width: 300, height: 300 },
+      { x: 300, y: 300, width: 300, height: 300 },
     ]
   },
   {
     id: "main-plus-two",
     name: "Main + Two",
     slots: [
-      { x: 0, y: 0, width: 384, height: 384 },
-      { x: 384, y: 0, width: 192, height: 192 },
-      { x: 384, y: 192, width: 192, height: 192 },
+      { x: 0, y: 0, width: 400, height: 400 },
+      { x: 400, y: 0, width: 200, height: 200 },
+      { x: 400, y: 200, width: 200, height: 200 },
     ]
   },
   {
     id: "three-vertical",
     name: "Three Vertical",
     slots: [
-      { x: 0, y: 0, width: 192, height: 384 },
-      { x: 192, y: 0, width: 192, height: 384 },
-      { x: 384, y: 0, width: 192, height: 384 },
+      { x: 0, y: 0, width: 200, height: 600 },
+      { x: 200, y: 0, width: 200, height: 600 },
+      { x: 400, y: 0, width: 200, height: 600 },
     ]
   },
   {
     id: "split-horizontal",
     name: "Split Horizontal",
     slots: [
-      { x: 0, y: 0, width: 576, height: 192 },
-      { x: 0, y: 192, width: 576, height: 192 },
+      { x: 0, y: 0, width: 600, height: 300 },
+      { x: 0, y: 300, width: 600, height: 300 },
     ]
   },
   {
     id: "corner-focus",
     name: "Corner Focus",
     slots: [
-      { x: 0, y: 0, width: 288, height: 192 },
-      { x: 288, y: 0, width: 144, height: 192 },
-      { x: 432, y: 0, width: 144, height: 192 },
-      { x: 0, y: 192, width: 144, height: 192 },
-      { x: 144, y: 192, width: 144, height: 192 },
-      { x: 288, y: 192, width: 144, height: 192 },
-      { x: 432, y: 192, width: 144, height: 192 },
+      { x: 0, y: 0, width: 300, height: 300 },
+      { x: 300, y: 0, width: 150, height: 300 },
+      { x: 450, y: 0, width: 150, height: 300 },
+      { x: 0, y: 300, width: 150, height: 300 },
+      { x: 150, y: 300, width: 150, height: 300 },
+      { x: 300, y: 300, width: 150, height: 300 },
+      { x: 450, y: 300, width: 150, height: 300 },
     ]
   }
 ];
@@ -87,16 +87,16 @@ export const CollageTemplates = ({ onTemplateSelect, onPhotoUpload, onOpenPhotoG
 
   const renderTemplatePreview = (template: CollageTemplate) => {
     return (
-      <div className="relative w-24 h-16 bg-muted border-2 border-border overflow-hidden">
+      <div className="relative w-24 h-24 bg-muted border-2 border-border overflow-hidden">
         {template.slots.map((slot, index) => (
           <div
             key={index}
             className="absolute bg-background border border-muted-foreground/20 flex items-center justify-center"
             style={{
-              left: `${(slot.x / 576) * 100}%`,
-              top: `${(slot.y / 384) * 100}%`,
-              width: `${(slot.width / 576) * 100}%`,
-              height: `${(slot.height / 384) * 100}%`,
+              left: `${(slot.x / 600) * 100}%`,
+              top: `${(slot.y / 600) * 100}%`,
+              width: `${(slot.width / 600) * 100}%`,
+              height: `${(slot.height / 600) * 100}%`,
             }}
           >
             <Plus className="h-2 w-2 text-muted-foreground" />
@@ -131,35 +131,6 @@ export const CollageTemplates = ({ onTemplateSelect, onPhotoUpload, onOpenPhotoG
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Button
-          variant="outline"
-          size="sm"
-          className="w-full justify-start"
-          onClick={onOpenPhotoGallery}
-        >
-          <Upload className="h-4 w-4 mr-2" />
-          Add Photos to Slots
-        </Button>
-        <p className="text-xs text-muted-foreground">
-          Select a template above first, then click slots to add photos
-        </p>
-      </div>
-
-      <div className="space-y-2">
-        <Button 
-          variant="outline" 
-          size="sm" 
-          className="w-full justify-start"
-          onClick={() => onTemplateSelect({ id: "custom", name: "Custom", slots: [] })}
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          Create Custom Collage
-        </Button>
-        <p className="text-xs text-muted-foreground">
-          Add photos manually to create your own layout
-        </p>
-      </div>
     </div>
   );
 };

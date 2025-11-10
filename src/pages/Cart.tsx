@@ -11,6 +11,8 @@ import { Tables } from "@/integrations/supabase/types";
 import { CartItem } from "@/components/CartItem";
 import { OrderSummary } from "@/components/OrderSummary";
 
+const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000/"
+
 type Album = Tables<"photo_albums">;
 type AlbumPhoto = Tables<"album_photos">;
 
@@ -124,7 +126,25 @@ const Cart = () => {
   };
 
   const selectedAlbumsData = albums.filter(album => selectedAlbums.includes(album.id));
-  const totalPrice = selectedAlbumsData.length * 2499; // $29.99 per album
+  const [pricing, setPricing] = useState({ base_price: 2100, base_pages: 20, extra_page_price: 150 });
+
+useEffect(() => {
+  fetch(`${API_BASE}/api/pricing/`)
+    .then(res => res.json())
+    .then(setPricing)
+    .catch(() => console.warn("Using default pricing"));
+}, []);
+
+const calculatePrice = (album: AlbumWithPhotos) => {
+  const extraPages = Math.max(0, (album.photoCount || 0) - pricing.base_pages);
+  return pricing.base_price + (extraPages * pricing.extra_page_price);
+};
+
+const totalPrice = selectedAlbumsData.reduce(
+  (sum, album) => sum + calculatePrice(album),
+  0
+);
+
 
   const checkAuth = async () => {
     const { data: { session } } = await supabase.auth.getSession();

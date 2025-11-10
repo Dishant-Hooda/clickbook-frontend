@@ -6,6 +6,11 @@ import { ShoppingCart, CreditCard, Truck, Shield } from "lucide-react";
 import { Tables } from "@/integrations/supabase/types";
 import { useToast } from "@/hooks/use-toast";
 
+const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000/"
+
+
+
+
 type Album = Tables<"photo_albums">;
 type AlbumPhoto = Tables<"album_photos">;
 
@@ -25,12 +30,17 @@ export const OrderSummary = ({ selectedAlbums, totalPrice, onCheckout }: OrderSu
   const shipping = selectedAlbums.length > 0 ? 200 : 0;
   const tax = totalPrice * 0.08; // 8% tax
   const finalTotal = totalPrice + shipping + tax;
+  const safeTotal = Number(totalPrice) || 0;
+const safeShipping = Number(shipping) || 0;
+const safeTax = Number(tax) || 0;
+const safeFinal = Number(finalTotal) || 0;
+
 
   const handleCheckout = () => {
     console.log('Checkout button clicked');
     console.log('Selected albums:', selectedAlbums);
     console.log('Final total:', finalTotal);
-    
+
     if (selectedAlbums.length === 0) {
       toast({
         title: "No albums selected",
@@ -39,7 +49,7 @@ export const OrderSummary = ({ selectedAlbums, totalPrice, onCheckout }: OrderSu
       });
       return;
     }
-    
+
     // Check if Razorpay is loaded
     if (typeof (window as any).Razorpay === 'undefined') {
       console.error('Razorpay not loaded');
@@ -50,9 +60,9 @@ export const OrderSummary = ({ selectedAlbums, totalPrice, onCheckout }: OrderSu
       });
       return;
     }
-    
+
     console.log('Razorpay found, initializing checkout');
-    
+
     // Initialize Razorpay with your real test key
     const options = {
       key: "rzp_test_RN30ddhJW2VZdH", // Your actual test key
@@ -61,14 +71,32 @@ export const OrderSummary = ({ selectedAlbums, totalPrice, onCheckout }: OrderSu
       name: "PhotoAlbum Store",
       description: `${selectedAlbums.length} Photo Album${selectedAlbums.length > 1 ? 's' : ''}`,
       image: "/favicon.ico",
-      handler: function(response: any) {
+      handler: async function (response: any) {
         console.log('Payment successful:', response);
+
+        try {
+          const res = await fetch(`${API_BASE}/api/payment-success/`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              payment_id: response.razorpay_payment_id,
+              album_ids: selectedAlbums.map(a => a.id),
+              email: "customer@example.com",
+            }),
+          });
+
+          const result = await res.json();
+          console.log("Backend result:", result);
+        } catch (err) {
+          console.error("Error posting payment success:", err);
+        }
+
         toast({
           title: "Payment Successful! 🎉",
-          description: `Payment ID: ${response.razorpay_payment_id}. Your albums will be printed and shipped within 5-7 business days.`,
+          description: `Payment ID: ${response.razorpay_payment_id}. Your albums will be printed and shipped.`,
         });
-        // Here you would typically save the order to your database
-      },
+      }
+      ,
       prefill: {
         name: "Customer",
         email: "customer@example.com",
@@ -82,7 +110,7 @@ export const OrderSummary = ({ selectedAlbums, totalPrice, onCheckout }: OrderSu
         color: "#3B82F6"
       },
       modal: {
-        ondismiss: function() {
+        ondismiss: function () {
           console.log('Payment modal dismissed');
           toast({
             title: "Payment Cancelled",
@@ -148,20 +176,20 @@ export const OrderSummary = ({ selectedAlbums, totalPrice, onCheckout }: OrderSu
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span>Albums ({selectedAlbums.length})</span>
-                <span>₹{totalPrice.toFixed(2)}</span>
+                <span>₹{safeTotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span>Shipping</span>
-                <span>₹{shipping.toFixed(2)}</span>
+                <span>₹{safeShipping.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span>Tax</span>
-                <span>₹{tax.toFixed(2)}</span>
+                <span>₹{safeTax.toFixed(2)}</span>
               </div>
               <Separator />
               <div className="flex justify-between font-bold">
                 <span>Total</span>
-                <span>₹{finalTotal.toFixed(2)}</span>
+                <span>₹{safeFinal.toFixed(2)}</span>
               </div>
             </div>
 
@@ -184,9 +212,9 @@ export const OrderSummary = ({ selectedAlbums, totalPrice, onCheckout }: OrderSu
             </div>
 
             {/* Checkout Button */}
-            <Button 
-              onClick={handleCheckout} 
-              className="w-full" 
+            <Button
+              onClick={handleCheckout}
+              className="w-full"
               size="lg"
               disabled={selectedAlbums.length === 0}
             >
