@@ -1,109 +1,172 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Autoplay } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/navigation";
-import { Star, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import { motion } from "framer-motion";
 
-const videos = [
+type VideoItem = {
+  id: number;
+  title: string;
+  src: string;
+};
+
+const videos: VideoItem[] = [
   {
     id: 1,
     title: "Spill-Proof Pages",
-    src: "https://player.vimeo.com/video/1134154766?badge=0&autopause=0&player_id=0&app_id=58479",
+    src: "https://player.vimeo.com/video/1134154766?badge=0&autopause=0",
   },
   {
     id: 2,
-    title: "Family Safe & Tree-Free",
-    src: "https://player.vimeo.com/video/1134154946?badge=0&autopause=0&player_id=0&app_id=58479",
+    title: "Family-Safe & Tree-Free",
+    src: "https://player.vimeo.com/video/1134154946?badge=0&autopause=0",
   },
   {
     id: 3,
     title: "Premium Print Quality",
-    src: "https://player.vimeo.com/video/1134220606?badge=0&autopause=0&player_id=0&app_id=58479",
+    src: "https://player.vimeo.com/video/1134220606?badge=0&autopause=0",
   },
 ];
 
 export default function VideosShowcaseSection() {
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  // Step 1: One click unlocks sound for all videos
+  useEffect(() => {
+    const enable = () => setSoundEnabled(true);
+    window.addEventListener("click", enable, { once: true });
+    return () => window.removeEventListener("click", enable);
+  }, []);
+
   return (
-    <section className="w-full py-20 bg-white">
-      <div className="container mx-auto px-4 text-center">
+    <section className="w-full py-24 bg-white">
+      <div className="max-w-6xl mx-auto px-4">
+
         {/* Header */}
         <motion.h2
-          className="text-3xl md:text-4xl font-extrabold text-gray-900 mb-3 uppercase tracking-tight"
-          initial={{ opacity: 0, y: 20 }}
+          className="text-4xl md:text-5xl font-semibold text-gray-900 mb-4 tracking-tight"
+          initial={{ opacity: 0, y: 12 }}
           whileInView={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
         >
-          CLICKBOOK VS OTHERS
+          Why Clickbook
         </motion.h2>
 
-        <p className="text-gray-600 mb-12 max-w-2xl mx-auto">
-          Beauty lies in the details — ensuring your memories remain safe, vibrant,
-          and made to last for generations.
+        <p className="text-gray-600 text-lg max-w-2xl leading-relaxed mb-14">
+          Designed with care. Built to last.
+          Your memories deserve a home that’s beautiful, durable,
+          and safe for generations.
         </p>
 
-        {/* Slider */}
+        {/* Swiper */}
         <Swiper
           modules={[Navigation, Autoplay]}
-          navigation={true}
-          slidesPerView={1.1}
-          spaceBetween={24}
-          loop={true}
-          autoplay={{ delay: 3000, disableOnInteraction: false }}
+          navigation
+          slidesPerView={1.2}
+          spaceBetween={32}
+          loop
+          autoplay={{ delay: 3500, disableOnInteraction: false }}
           breakpoints={{
-            768: { slidesPerView: 2 },
+            768: { slidesPerView: 2.2 },
             1024: { slidesPerView: 3 },
           }}
-          className="relative pb-12"
+          onSlideChange={(swiper) => setActiveIndex(swiper.realIndex)}
+          className="pb-10 !px-0"
         >
-          {videos.map((video) => (
-            <SwiperSlide key={video.id}>
-              <VideoCard video={video} />
+          {videos.map((video, index) => (
+            <SwiperSlide key={video.id} className="!p-0">
+              <VideoCard
+                video={video}
+                isActive={activeIndex === index}
+                soundEnabled={soundEnabled}
+              />
             </SwiperSlide>
           ))}
         </Swiper>
 
- 
       </div>
     </section>
   );
 }
 
-function VideoCard({ video }: { video: { id: number; title: string; src: string } }) {
-  const [isPlaying, setIsPlaying] = useState(false);
+/* ---------------------------- */
+/* VIDEO CARD + AUTO-PAUSE LOGIC */
+/* ---------------------------- */
 
-  const handlePlay = () => {
-    setIsPlaying(true);
-  };
+function VideoCard({
+  video,
+  isActive,
+  soundEnabled,
+}: {
+  video: VideoItem;
+  isActive: boolean;
+  soundEnabled: boolean;
+}) {
+  const [showOverlay, setShowOverlay] = useState(true);
+  const [inView, setInView] = useState(false);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+
+  // Step 2: Detect when video enters/leaves viewport
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => setInView(entries[0].isIntersecting),
+      { threshold: 0.5 } // must be at least 50% visible
+    );
+
+    if (cardRef.current) observer.observe(cardRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  // Step 3: Only play when active + in viewport
+  const shouldPlay = isActive && inView ? 1 : 0;
+  const muted = soundEnabled ? 0 : 1;
 
   return (
-    <div
-      className="relative mx-auto w-[80%] sm:w-[90%] md:w-full aspect-[9/16] rounded-2xl overflow-hidden shadow-md hover:shadow-xl transition-all duration-300 group"
-      onClick={handlePlay}
+    <motion.div
+      ref={cardRef}
+      className="bg-white rounded-xl shadow-sm hover:shadow-xl transition duration-300 overflow-hidden"
+      whileHover={{ y: -3 }}
     >
-      <iframe
-        src={
-          isPlaying
-            ? `${video.src}&autoplay=1&muted=0`
-            : `${video.src}?autoplay=0&muted=1`
-        }
-        frameBorder="0"
-        allow="autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share"
-        referrerPolicy="strict-origin-when-cross-origin"
-        className="absolute top-0 left-0 w-full h-full rounded-2xl"
-        title={video.title}
-        loading="lazy"
-      ></iframe>
+      <div className="relative w-full aspect-[9/16] overflow-hidden bg-black/5">
 
-      {/* Play Button Overlay */}
-      {!isPlaying && (
-        <div className="absolute inset-0 bg-black/30 backdrop-blur-[1px] flex items-center justify-center cursor-pointer group">
-          <div className="bg-emerald-600/90 text-white rounded-full p-5 shadow-lg hover:scale-110 transition-transform duration-300">
-            <Play className="h-8 w-8 fill-white" />
+        {/* AUTO-PLAY IFRAME */}
+        <iframe
+          src={`${video.src}&autoplay=${shouldPlay}&muted=${muted}`}
+          className="absolute inset-0 w-full h-full object-cover"
+          allow="autoplay; fullscreen; picture-in-picture"
+          frameBorder="0"
+          title={video.title}
+        />
+
+        {/* TikTok style bubble */}
+        {!soundEnabled && (
+          <div className="absolute top-3 right-3 bg-black/70 text-white text-xs 
+                          px-3 py-1.5 rounded-full shadow-md animate-pulse pointer-events-none">
+            Tap to enable sound 🔊
           </div>
-        </div>
-      )}
-    </div>
+        )}
+
+        {/* Start Play Overlay (removes on click) */}
+        {showOverlay && isActive && inView && (
+          <div
+            className="absolute inset-0 bg-black/20 flex items-center justify-center cursor-pointer"
+            onClick={() => setShowOverlay(false)}
+          >
+            <div className="bg-white/95 rounded-full p-4 shadow-lg">
+              <Play className="h-7 w-7 text-emerald-600" />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Title */}
+      <div className="px-4 py-3">
+        <h3 className="text-lg font-medium text-gray-900">
+          {video.title}
+        </h3>
+      </div>
+    </motion.div>
   );
 }

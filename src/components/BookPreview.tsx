@@ -96,6 +96,7 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
   
   // Parse album description for styling options
   const albumConfig = album.description ? JSON.parse(album.description) : {};
+  const coverLayout = albumConfig.coverLayout || "classic";
   const selectedFont = albumConfig.font || 'modern';
   const selectedColor = albumConfig.color || 'shield';
   const albumDate = albumConfig.date || new Date().toISOString().split('T')[0];
@@ -288,7 +289,7 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
       maxWidth: '400px',
       maxHeight: '400px',
       backgroundColor: pageColor,
-      border: '2px solid #ddd',
+      border: coverLayout === "classic" ? "2px solid #ddd" : "none",
       boxShadow: position === 'left' 
         ? '5px 5px 20px rgba(0,0,0,0.3), inset 5px 0 10px rgba(0,0,0,0.1)' 
         : '-5px 5px 20px rgba(0,0,0,0.3), inset -5px 0 10px rgba(0,0,0,0.1)',
@@ -298,85 +299,100 @@ export const BookPreview = ({ isOpen, onClose, album, photos }: BookPreviewProps
       position: 'relative' as const,
     };
 
-    if (pageData === 'cover') {
-      return (
-        <div 
+    if (pageData === "cover") {
+  const fontFamily =
+    fontOptions.find((f) => f.value === selectedFont)?.family || "serif";
+
+  return (
+    <div
+      style={{
+        ...basePageStyle,
+        background:
+          coverLayout === "classic"
+            ? `linear-gradient(135deg, ${currentColor}, ${currentColor}dd)`
+            : "#FFFFFF",
+        padding: "16px",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
+        alignItems: "center",
+      }}
+    >
+      {coverLayout === "classic" && (
+        <div style={{ textAlign: "center", marginBottom: "12px", flexShrink: 0 }}>
+          <h3
+            style={{
+              color: "white",
+              fontSize: "18px",
+              fontWeight: "bold",
+              marginBottom: "4px",
+              fontFamily,
+            }}
+          >
+            {album.title}
+          </h3>
+          <p style={{ color: "rgba(255,255,255,0.8)", fontSize: "11px" }}>
+            {albumDate}
+          </p>
+        </div>
+      )}
+
+      {coverLayout === "cover" && photos[0] && (
+        <img
+          src={renderedPages[0] || photos[0].image_url}
+          alt="Cover"
           style={{
-            ...basePageStyle,
-            background: `linear-gradient(135deg, ${currentColor}, ${currentColor}dd)`,
-            padding: '16px',
-            display: 'flex',
-            flexDirection: 'column',
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            border: "none",
+          }}
+        />
+      )}
+
+      {coverLayout === "contain" && photos[0] && (
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            backgroundColor: "#fff",
           }}
         >
-          <div style={{ textAlign: 'center', marginBottom: '12px', flexShrink: 0 }}>
-            <h3 
-              style={{ 
-                color: 'white',
-                fontSize: '18px',
-                fontWeight: 'bold',
-                marginBottom: '4px',
-                fontFamily: fontOptions.find(f => f.value === selectedFont)?.family || 'serif'
-              }}
-            >
-              {album.title}
-            </h3>
-            <p style={{ color: 'rgba(255,255,255,0.8)', fontSize: '11px' }}>{albumDate}</p>
-          </div>
-          
-          {photos[0] && (() => {
-            const photoIndex = 0;
-            
-            return (
-              <div style={{ 
-                flex: 1, 
-                overflow: 'hidden',
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}>
-                {renderedPages[photoIndex] ? (
-                  <img
-                    src={renderedPages[photoIndex]}
-                    alt="Cover"
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'contain'
-                    }}
-                  />
-                ) : (
-                  <div style={{
-                    width: '100%',
-                    height: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#999'
-                  }}>
-                    Loading...
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-          
-          {!photos[0] && (
-            <div style={{
-              flex: 1,
-              background: 'rgba(255,255,255,0.2)',
-              border: '2px dashed rgba(255,255,255,0.4)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}>
-              <span style={{ color: 'rgba(255,255,255,0.6)', fontSize: '12px' }}>No cover image</span>
-            </div>
-          )}
+          <img
+            src={renderedPages[0] || photos[0].image_url}
+            alt="Cover"
+            style={{
+              width: "90%",
+              height: "90%",
+              objectFit: "contain",
+            }}
+          />
         </div>
-      );
-    }
+      )}
+
+      {!photos[0] && (
+        <div
+          style={{
+            flex: 1,
+            background: "rgba(255,255,255,0.2)",
+            border: "2px dashed rgba(255,255,255,0.4)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <span style={{ color: "rgba(255,255,255,0.6)", fontSize: "12px" }}>
+            No cover image
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 
     if (pageData === 'blank') {
       return (

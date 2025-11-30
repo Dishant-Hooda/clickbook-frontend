@@ -1,24 +1,22 @@
 import { useState, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { supabase } from "@/integrations/supabase/client";
-import { User } from "@supabase/supabase-js";
 import {
-  Camera,
   User as UserIcon,
   LogOut,
-  Settings,
-  Menu,
   ShoppingCart,
+  Menu,
+  Truck,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { logout } from "@/lib/api"; // ✅ your backend logout helper
 
 // underline hover animation styles
 const baseLinkClasses =
@@ -29,27 +27,20 @@ const hoverClasses = "after:w-0 hover:after:w-full";
 const activeClasses = "after:w-full font-medium text-emerald-700";
 
 const Navbar = () => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<any>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
 
+  // 🟢 Check localStorage user
   useEffect(() => {
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      setUser(session?.user ?? null);
-    });
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-    });
-
-    return () => subscription.unsubscribe();
+    const storedUser = localStorage.getItem("user");
+    if (storedUser) setUser(JSON.parse(storedUser));
   }, []);
 
-  const handleSignOut = async () => {
-    await supabase.auth.signOut();
-    navigate("/");
+  const handleLogout = () => {
+    logout();
+    setUser(null);
+    navigate("/auth");
   };
 
   const NavLinks = ({ onLinkClick = () => {} }) => (
@@ -57,7 +48,6 @@ const Navbar = () => {
       {[
         { path: "/blogs", label: "Blog" },
         { path: "/faq", label: "FAQs" },
-
       ].map((item) => (
         <NavLink
           key={item.path}
@@ -65,9 +55,7 @@ const Navbar = () => {
           end
           onClick={onLinkClick}
           className={({ isActive }) =>
-            `${baseLinkClasses} ${
-              isActive ? activeClasses : hoverClasses
-            }`
+            `${baseLinkClasses} ${isActive ? activeClasses : hoverClasses}`
           }
         >
           {item.label}
@@ -107,6 +95,7 @@ const Navbar = () => {
               Cart
             </Button>
 
+            {/* 🟢 Logged-in Dropdown */}
             {user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -115,37 +104,49 @@ const Navbar = () => {
                     className="relative h-10 w-10 rounded-full"
                   >
                     <Avatar className="h-10 w-10">
-                      <AvatarImage src="" alt={user.email || ""} />
-                      <AvatarFallback className="bg-gradient-to-r from-primary to-accent text-white">
+                      <AvatarFallback className="bg-emerald-600 text-white">
                         <UserIcon className="h-5 w-5" />
                       </AvatarFallback>
                     </Avatar>
                   </Button>
                 </DropdownMenuTrigger>
+
                 <DropdownMenuContent className="w-56" align="end" forceMount>
-                  {/* <DropdownMenuItem onClick={() => navigate("/profile")}>
-                    <UserIcon className="mr-2 h-4 w-4" />
-                    Profile
+                  <DropdownMenuItem
+                    onClick={() => navigate("/profile")}
+                    className="cursor-pointer"
+                  >
+                    <UserIcon className="mr-2 h-4 w-4 text-emerald-600" />
+                    My Profile
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate("/my-albums")}>
-                    <Camera className="mr-2 h-4 w-4" />
-                    My Albums
-                  </DropdownMenuItem> */}
-                  <DropdownMenuItem onClick={() => navigate("/cart")}>
-                    <ShoppingCart className="mr-2 h-4 w-4" />
+
+                  <DropdownMenuItem
+                    onClick={() => navigate("/track-order")}
+                    className="cursor-pointer"
+                  >
+                    <Truck className="mr-2 h-4 w-4 text-emerald-600" />
+                    Track Order
+                  </DropdownMenuItem>
+
+                  <DropdownMenuItem
+                    onClick={() => navigate("/cart")}
+                    className="cursor-pointer"
+                  >
+                    <ShoppingCart className="mr-2 h-4 w-4 text-emerald-600" />
                     My Cart
                   </DropdownMenuItem>
-                  {/* <DropdownMenuItem onClick={() => navigate("/settings")}>
-                    <Settings className="mr-2 h-4 w-4" />
-                    Settings
-                  </DropdownMenuItem> */}
-                  <DropdownMenuItem onClick={handleSignOut}>
+
+                  <DropdownMenuItem
+                    onClick={handleLogout}
+                    className="cursor-pointer text-red-600"
+                  >
                     <LogOut className="mr-2 h-4 w-4" />
-                    Sign Out
+                    Logout
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
+              // 🟢 Sign In / Get Started (only when not logged in)
               <div className="hidden md:flex items-center space-x-2">
                 <Button variant="ghost" onClick={() => navigate("/auth")}>
                   Sign In
@@ -180,7 +181,7 @@ const Navbar = () => {
                     Cart
                   </Button>
 
-                  {!user && (
+                  {!user ? (
                     <div className="flex flex-col space-y-2 pt-4 border-t">
                       <Button
                         variant="ghost"
@@ -201,6 +202,44 @@ const Navbar = () => {
                         className="justify-start"
                       >
                         Get Started
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col space-y-2 pt-4 border-t">
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          navigate("/profile");
+                          setMobileMenuOpen(false);
+                        }}
+                        className="justify-start"
+                      >
+                        <UserIcon className="mr-2 h-4 w-4 text-emerald-600" />
+                        My Profile
+                      </Button>
+
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          navigate("/track-order");
+                          setMobileMenuOpen(false);
+                        }}
+                        className="justify-start"
+                      >
+                        <Truck className="mr-2 h-4 w-4 text-emerald-600" />
+                        Track Order
+                      </Button>
+
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          handleLogout();
+                          setMobileMenuOpen(false);
+                        }}
+                        className="justify-start text-red-600"
+                      >
+                        <LogOut className="mr-2 h-4 w-4" />
+                        Logout
                       </Button>
                     </div>
                   )}

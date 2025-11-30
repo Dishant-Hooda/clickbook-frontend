@@ -1,13 +1,30 @@
 import { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Upload as UploadIcon, X, Image as ImageIcon, ArrowRight } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Upload as UploadIcon,
+  X,
+  Image as ImageIcon,
+  ArrowRight,
+} from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { api } from "@/lib/api"; // ✅ your axios instance configured for Django backend
 
 type ApiCard = {
   id: number;
@@ -32,21 +49,27 @@ type ApiCategory = {
   cards?: ApiCard[];
 };
 
-const API_BASE = import.meta.env.VITE_API_BASE || "https://admin.clickbook.world";
+const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+
+// 🔥 5MB file limit
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 const Upload = () => {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [isUploading, setIsUploading] = useState(false);
-
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [categories, setCategories] = useState<ApiCategory[] | null>(null);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [catError, setCatError] = useState<string | null>(null);
+  const [progressMap, setProgressMap] = useState<{ [key: number]: number }>({});
+
 
   const navigate = useNavigate();
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
 
+  // ✅ Fetch categories from Django
   useEffect(() => {
     let mounted = true;
     setLoadingCategories(true);
@@ -105,6 +128,7 @@ const Upload = () => {
     return findCategoryByValue(selectedCategory) ?? null;
   }, [selectedCategory, categoryOptions]);
 
+  // ✅ Auto-select category from URL
   useEffect(() => {
     if (loadingCategories || !categories) return;
     const categoryFromUrl = searchParams.get("category");
@@ -113,19 +137,33 @@ const Upload = () => {
     if (opt) setSelectedCategory(opt.value);
   }, [loadingCategories, categories, searchParams]);
 
+  // ✅ File validation
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files || []);
-    const imageFiles = files.filter((file) => file.type.startsWith("image/"));
 
-    if (imageFiles.length !== files.length) {
-      toast({
-        title: "Invalid files detected",
-        description: "Only image files are allowed.",
-        variant: "destructive",
-      });
-    }
+    const validImages = files.filter((file) => {
+      if (!file.type.startsWith("image/")) {
+        toast({
+          title: "Invalid file",
+          description: `${file.name} is not an image.`,
+          variant: "destructive",
+        });
+        return false;
+      }
 
-    setSelectedFiles((prev) => [...prev, ...imageFiles]);
+      if (file.size > MAX_FILE_SIZE) {
+        toast({
+          title: "File too large",
+          description: `${file.name} exceeds 5MB limit.`,
+          variant: "destructive",
+        });
+        return false;
+      }
+
+      return true;
+    });
+
+    setSelectedFiles((prev) => [...prev, ...validImages]);
   };
 
   const removeFile = (index: number) => {
@@ -151,11 +189,9 @@ const Upload = () => {
       return;
     }
 
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+    const user = localStorage.getItem("user");
 
-    if (!session) {
+    if (!user) {
       sessionStorage.setItem(
         "pendingUpload",
         JSON.stringify({
@@ -173,47 +209,73 @@ const Upload = () => {
       return;
     }
 
+    const parsedUser = JSON.parse(user);
     setIsUploading(true);
+    setProgressMap({}); // reset per-image progress
 
     try {
       const friendlyName =
         selectedCategoryMeta?.label ||
-        selectedCategory.replace(/[-_]/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
+        selectedCategory
+          .replace(/[-_]/g, " ")
+          .replace(/\b\w/g, (m) => m.toUpperCase());
 
-      const { data: album, error: albumError } = await supabase
-        .from("photo_albums")
-        .insert({
-          title: `New ${friendlyName} Album`,
-          user_id: session.user.id,
-          collection_type: selectedCategory,
-        })
-        .select()
-        .single();
-
-      if (albumError) throw albumError;
-
-      const uploadPromises = selectedFiles.map(async (file, index) => {
-        const fileExt = file.name.split(".").pop();
-        const fileName = `${album.id}/${Date.now()}-${index}.${fileExt}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from("album-photos")
-          .upload(fileName, file);
-
-        if (uploadError) throw uploadError;
-
-        const {
-          data: { publicUrl },
-        } = supabase.storage.from("album-photos").getPublicUrl(fileName);
-
-        return supabase.from("album_photos").insert({
-          album_id: album.id,
-          image_url: publicUrl,
-          sort_order: index,
-        });
+      // ✅ Create the album first
+      const albumRes = await api.post("/api/albums/", {
+        title: `New ${friendlyName} Album`,
+        category: selectedCategory,
+        email: parsedUser.email,
+        phone_number: parsedUser.phoneNumber,
+        album_date: new Date().toISOString().split("T")[0],
       });
 
-      await Promise.all(uploadPromises);
+      const album = albumRes.data;
+
+      // ✅ Batch upload function with per-image progress
+      async function uploadInBatches(files: File[], batchSize = 4) {
+        for (let i = 0; i < files.length; i += batchSize) {
+          const batch = files.slice(i, i + batchSize);
+
+          await Promise.all(
+            batch.map(async (file, index) => {
+              const realIndex = i + index;
+              const formData = new FormData();
+              formData.append("image", file);
+              formData.append("album_id", album.id.toString());
+              formData.append("order", realIndex.toString());
+
+              await api.post("/api/upload-photo/", formData, {
+                onUploadProgress: (event) => {
+                  if (event.total) {
+                    const percent = (event.loaded / event.total) * 100;
+
+                    // 🧠 Update individual image progress
+                    setProgressMap((prev) => ({
+                      ...prev,
+                      [realIndex]: percent,
+                    }));
+
+                    // 🔢 Also update total progress
+                    const totalProgress =
+                      (Object.values({
+                        ...progressMap,
+                        [realIndex]: percent,
+                      }).reduce((a, b) => a + b, 0) /
+                        selectedFiles.length);
+
+                    setUploadProgress(totalProgress);
+                  }
+                },
+              });
+            })
+          );
+
+          // Small delay between batches to prevent overload
+          await new Promise((r) => setTimeout(r, 150));
+        }
+      }
+
+      await uploadInBatches(selectedFiles, 4);
 
       toast({
         title: "Upload successful!",
@@ -221,17 +283,20 @@ const Upload = () => {
       });
 
       navigate(`/editor/${album.id}`);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Upload error:", error);
       toast({
         title: "Upload failed",
-        description: "There was an error uploading your images. Please try again.",
+        description:
+          error.response?.data?.error ||
+          "There was an error uploading your images. Please try again.",
         variant: "destructive",
       });
     } finally {
       setIsUploading(false);
     }
   };
+
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-primary/5 to-accent/10 py-8">
@@ -248,8 +313,9 @@ const Upload = () => {
           </p>
         </div>
 
+        {/* Category & Upload Section */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Category Selection (compact) */}
+          {/* Category Selection */}
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-base">
@@ -260,87 +326,28 @@ const Upload = () => {
                 Select the type of album you want
               </CardDescription>
             </CardHeader>
-
             <CardContent className="space-y-3">
-              <div>
-                <Label htmlFor="category" className="text-xs">Album Category *</Label>
+              <Label htmlFor="category" className="text-xs">
+                Album Category *
+              </Label>
 
-                {loadingCategories ? (
-                  <div className="mt-2 h-8 rounded-md bg-muted animate-pulse" />
-                ) : catError ? (
-                  <div className="mt-2 text-xs text-destructive">{catError}</div>
-                ) : (
-                  <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                    <SelectTrigger className="mt-1 h-9 text-sm px-3 py-1">
-                      <SelectValue placeholder="Choose a category..." />
-                    </SelectTrigger>
-                    <SelectContent className="text-sm">
-                      {categoryOptions.map((option) => (
-                        <SelectItem
-                          key={option.value}
-                          value={option.value}
-                          className="py-1.5"
-                        >
-                          <div className="flex items-center gap-2">
-                            {option.thumb ? (
-                              <img
-                                src={option.thumb}
-                                alt={option.label}
-                                className="h-5 w-5 rounded object-cover"
-                              />
-                            ) : (
-                              <ImageIcon className="h-4 w-4 text-muted-foreground" />
-                            )}
-                            <div className="flex flex-col leading-tight">
-                              <span className="font-medium text-sm">{option.label}</span>
-                              {option.description ? (
-                                <span className="text-[11px] text-muted-foreground line-clamp-1">
-                                  {option.description}
-                                </span>
-                              ) : null}
-                            </div>
-                          </div>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </div>
-
-              {/* Big Category Preview */}
-              {selectedCategoryMeta && (
-                <div className="rounded-xl overflow-hidden border bg-muted/30">
-                  {selectedCategoryMeta.thumb ? (
-                    <div className="relative w-full h-56 md:h-64">
-                      <img
-                        src={selectedCategoryMeta.thumb}
-                        alt={selectedCategoryMeta.label}
-                        className="absolute inset-0 w-full h-full object-cover"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-background/70 via-background/10 to-transparent" />
-                      <div className="absolute bottom-0 left-0 right-0 p-4">
-                        <h3 className="text-lg font-semibold">{selectedCategoryMeta.label} Album</h3>
-                        {selectedCategoryMeta.description ? (
-                          <p className="text-sm text-muted-foreground line-clamp-2">
-                            {selectedCategoryMeta.description}
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="p-6 flex items-center gap-3">
-                      <div className="p-3 bg-primary/10 rounded-lg">
-                        <ImageIcon className="h-6 w-6 text-primary" />
-                      </div>
-                      <div>
-                        <h3 className="font-medium">{selectedCategoryMeta.label} Album</h3>
-                        {selectedCategoryMeta.description ? (
-                          <p className="text-sm text-muted-foreground">{selectedCategoryMeta.description}</p>
-                        ) : null}
-                      </div>
-                    </div>
-                  )}
-                </div>
+              {loadingCategories ? (
+                <div className="mt-2 h-8 rounded-md bg-muted animate-pulse" />
+              ) : catError ? (
+                <div className="mt-2 text-xs text-destructive">{catError}</div>
+              ) : (
+                <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                  <SelectTrigger className="mt-1 h-9 text-sm px-3 py-1">
+                    <SelectValue placeholder="Choose a category..." />
+                  </SelectTrigger>
+                  <SelectContent className="text-sm">
+                    {categoryOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               )}
             </CardContent>
           </Card>
@@ -352,14 +359,21 @@ const Upload = () => {
                 <UploadIcon className="h-5 w-5" />
                 Upload Photos
               </CardTitle>
-              <CardDescription>Select multiple images to create your album</CardDescription>
+              <CardDescription>Select images for your album</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-8 text-center hover:border-primary/50 transition-colors">
                 <UploadIcon className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
                 <p className="text-lg font-medium mb-2">Drag & drop your images here</p>
                 <p className="text-muted-foreground mb-4">or click to browse files</p>
-                <Input type="file" multiple accept="image/*" onChange={handleFileSelect} className="hidden" id="file-upload" />
+                <Input
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  onChange={handleFileSelect}
+                  className="hidden"
+                  id="file-upload"
+                />
                 <Button asChild variant="outline" size="sm">
                   <label htmlFor="file-upload" className="cursor-pointer">
                     Choose Files
@@ -367,9 +381,15 @@ const Upload = () => {
                 </Button>
               </div>
 
+              <p className="text-xs text-muted-foreground mt-2">
+                Max file size: <span className="font-semibold">5MB per image</span>
+              </p>
+
               {selectedFiles.length > 0 && (
                 <div className="mt-6">
-                  <h3 className="font-medium mb-3">Selected Images ({selectedFiles.length})</h3>
+                  <h3 className="font-medium mb-3">
+                    Selected Images ({selectedFiles.length})
+                  </h3>
                   <div className="grid grid-cols-3 gap-2 max-h-40 overflow-y-auto">
                     {selectedFiles.map((file, index) => (
                       <div key={index} className="relative group">
@@ -384,9 +404,20 @@ const Upload = () => {
                         >
                           <X className="h-3 w-3" />
                         </button>
+
+                        {/* 🧩 Per-image upload bar */}
+                        {isUploading && (
+                          <div className="absolute bottom-0 left-0 w-full h-1 bg-black/20 rounded-b-lg overflow-hidden">
+                            <div
+                              className="bg-primary h-full transition-all"
+                              style={{ width: `${progressMap[index] || 0}%` }}
+                            />
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
+
                 </div>
               )}
             </CardContent>
@@ -401,22 +432,24 @@ const Upload = () => {
             size="lg"
             className="min-w-[250px]"
           >
-            {isUploading ? (
-              "Creating Album..."
-            ) : (
-              <>
-                Make your ClickBook
-                <ArrowRight className="ml-2 h-5 w-5" />
-              </>
-            )}
+            {isUploading ? "Creating Album..." : "Make your ClickBook"}
+            <ArrowRight className="ml-2 h-5 w-5" />
           </Button>
-          <p className="text-sm text-muted-foreground mt-2">
-            {selectedFiles.length === 0
-              ? "Select images and category to continue"
-              : !selectedCategory
-              ? "Please select a category"
-              : `${selectedFiles.length} image${selectedFiles.length === 1 ? "" : "s"} selected`}
-          </p>
+
+          {isUploading && (
+            <div className="w-full max-w-md mx-auto mt-4">
+              <div className="w-full bg-muted h-3 rounded-full overflow-hidden">
+                <div
+                  className="bg-primary h-full transition-[width] duration-200 ease-in-out"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Uploading… {Math.round(uploadProgress)}%
+              </p>
+            </div>
+          )}
+
         </div>
       </div>
     </div>

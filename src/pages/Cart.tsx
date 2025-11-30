@@ -1,312 +1,231 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { ArrowLeft, ShoppingCart, Edit3, Eye, Trash2, Plus } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { ShoppingCart, ArrowLeft, Trash2, Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { Tables } from "@/integrations/supabase/types";
-import { CartItem } from "@/components/CartItem";
 import { OrderSummary } from "@/components/OrderSummary";
-
-const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000/"
-
-type Album = Tables<"photo_albums">;
-type AlbumPhoto = Tables<"album_photos">;
-
-interface AlbumWithPhotos extends Album {
-  photos: AlbumPhoto[];
-  photoCount: number;
-}
+import CartItem from "@/components/CartItem";
+import { api } from "@/lib/api"; // IMPORTANT ✅ using axios instance
 
 const Cart = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  
-  const [albums, setAlbums] = useState<AlbumWithPhotos[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedAlbums, setSelectedAlbums] = useState<string[]>([]);
 
+  const [albums, setAlbums] = useState<any[]>([]);
+  const [cartItems, setCartItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [pricing, setPricing] = useState({
+    base_price: 2100,
+    base_pages: 20,
+    extra_page_price: 150,
+  });
+
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const isLoggedIn = user?.phoneNumber; // Your login system
+
+  // -------------------------
+  // LOAD CART + ALBUMS
+  // -------------------------
   useEffect(() => {
-    loadCartAlbums();
+    if (!isLoggedIn) {
+      setLoading(false);
+      return;
+    }
+    loadEverything();
   }, []);
 
-  const loadCartAlbums = async () => {
-    try {
-      // Check authentication
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        setLoading(false);
-        return;
-      }
+const loadEverything = async () => {
+  try {
+    const [albumsRes, cartRes] = await Promise.all([
+      api.get("/api/albums/my/"),
+      api.get("/api/cart/"),
+    ]);
 
-      // Load user's albums
-      const { data: albumsData, error: albumsError } = await supabase
-        .from('photo_albums')
-        .select('*')
-        .eq('user_id', session.user.id)
-        .order('updated_at', { ascending: false });
+    setAlbums(albumsRes.data);
+    setCartItems(cartRes.data.items || []);
 
-      if (albumsError) throw albumsError;
-
-      // Load photos for each album
-      const albumsWithPhotos = await Promise.all(
-        (albumsData || []).map(async (album) => {
-          const { data: photosData, error: photosError } = await supabase
-            .from('album_photos')
-            .select('*')
-            .eq('album_id', album.id)
-            .order('sort_order', { ascending: true });
-
-          if (photosError) throw photosError;
-
-          return {
-            ...album,
-            photos: photosData || [],
-            photoCount: photosData?.length || 0
-          };
-        })
-      );
-
-      setAlbums(albumsWithPhotos);
-    } catch (error) {
-      console.error('Error loading cart:', error);
-      toast({
-        title: "Error loading cart",
-        description: "Please try again later.",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSelectAlbum = (albumId: string, selected: boolean) => {
-    if (selected) {
-      setSelectedAlbums(prev => [...prev, albumId]);
-    } else {
-      setSelectedAlbums(prev => prev.filter(id => id !== albumId));
-    }
-  };
-
-  const handleSelectAll = () => {
-    if (selectedAlbums.length === albums.length) {
-      setSelectedAlbums([]);
-    } else {
-      setSelectedAlbums(albums.map(album => album.id));
-    }
-  };
-
-  const handleDeleteAlbum = async (albumId: string) => {
-    try {
-      const { error } = await supabase
-        .from('photo_albums')
-        .delete()
-        .eq('id', albumId);
-
-      if (error) throw error;
-
-      setAlbums(prev => prev.filter(album => album.id !== albumId));
-      setSelectedAlbums(prev => prev.filter(id => id !== albumId));
-      
-      toast({
-        title: "Album deleted",
-        description: "Album has been removed from your cart.",
-      });
-    } catch (error) {
-      console.error('Error deleting album:', error);
-      toast({
-        title: "Delete failed",
-        description: "Please try again.",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const selectedAlbumsData = albums.filter(album => selectedAlbums.includes(album.id));
-  const [pricing, setPricing] = useState({ base_price: 2100, base_pages: 20, extra_page_price: 150 });
-
-useEffect(() => {
-  fetch(`${API_BASE}/api/pricing/`)
-    .then(res => res.json())
-    .then(setPricing)
-    .catch(() => console.warn("Using default pricing"));
-}, []);
-
-const calculatePrice = (album: AlbumWithPhotos) => {
-  const extraPages = Math.max(0, (album.photoCount || 0) - pricing.base_pages);
-  return pricing.base_price + (extraPages * pricing.extra_page_price);
+  } catch (err) {
+    console.error(err);
+  } finally {
+    setLoading(false);
+  }
 };
 
-const totalPrice = selectedAlbumsData.reduce(
-  (sum, album) => sum + calculatePrice(album),
-  0
-);
 
-
-  const checkAuth = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    return !!session;
-  };
-
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  // -------------------------
+  // LOAD PRICING
+  // -------------------------
+  useEffect(() => {
+    api.get("/api/pricing/")
+      .then((res) => setPricing(res.data))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
-    checkAuth().then(setIsAuthenticated);
-  }, [albums]);
+  const handler = () => {
+    loadEverything();   // reload albums + cart items
+  };
 
-  if (loading) {
+  window.addEventListener("cart-updated", handler);
+  return () => window.removeEventListener("cart-updated", handler);
+}, []);
+
+  const calculatePrice = (album: any) => {
+  const count = album.photoCount || album.photos?.length || 0;
+  const extraPages = Math.max(0, count - pricing.base_pages);
+  return Number(pricing.base_price) + extraPages * Number(pricing.extra_page_price);
+};
+
+
+const selectedAlbums = cartItems
+  .filter((it) => selected.includes(it.album))
+  .map((it) => {
+  const unit = calculatePrice(it.album_detail);
+  return {
+    cartId: it.id,                      // ✅ REAL CART ITEM ID
+    albumId: it.album,                  // optional
+    ...it.album_detail,
+    quantity: it.quantity,
+    unitPrice: unit,
+    lineTotal: unit * it.quantity,
+  };
+});
+
+
+  const updateQuantity = async (cartId: number, newQty: number) => {
+  try {
+    await api.post(`/api/cart/update/${cartId}/`, { quantity: newQty });
+
+    setCartItems(prev =>
+      prev.map(item =>
+        item.id === cartId ? { ...item, quantity: newQty } : item
+      )
+    );
+  } catch (err) {
+    console.error(err);
+    toast({
+      title: "Error",
+      description: "Unable to update quantity.",
+      variant: "destructive",
+    });
+  }
+};
+
+
+
+
+  const totalPrice = selectedAlbums.reduce(
+    (sum, a) => sum + calculatePrice(a),
+    0
+  );
+
+  const toggleSelect = (albumId: number) => {
+    setSelected((prev) =>
+      prev.includes(albumId)
+        ? prev.filter((id) => id !== albumId)
+        : [...prev, albumId]
+    );
+  };
+
+  const handleDelete = async (cartId: number, albumId: number) => {
+    try {
+      await api.delete(`/api/cart/remove/${cartId}/`);
+
+      setCartItems((prev) => prev.filter((c) => c.id !== cartId));
+      setSelected((prev) => prev.filter((id) => id !== albumId));
+
+      toast({ title: "Removed", description: "Album removed from cart." });
+    } catch (err) {
+      toast({
+        title: "Error",
+        description: "Unable to remove album.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // -------------------------
+  // RENDER
+  // -------------------------
+
+  if (!isLoggedIn) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading your cart...</p>
-        </div>
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4">
+        <ShoppingCart className="h-10 w-10 text-muted-foreground" />
+        <p>Please login to view your cart.</p>
+        <Button onClick={() => navigate("/auth")}>Login</Button>
       </div>
     );
   }
 
-  if (isAuthenticated === false) {
+  if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-background via-primary/5 to-accent/10">
-        <div className="border-b bg-background/50 backdrop-blur-sm">
-          <div className="container mx-auto px-3 sm:px-4 py-3 sm:py-4">
-            <div className="flex items-center gap-2 sm:gap-4">
-              <Button variant="ghost" size="sm" onClick={() => navigate('/')} className="px-2 sm:px-4">
-                <ArrowLeft className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">Back to Home</span>
-              </Button>
-              <div>
-                <h1 className="text-lg sm:text-2xl font-bold flex items-center gap-2">
-                  <ShoppingCart className="h-5 w-5 sm:h-6 sm:w-6" />
-                  My Cart
-                </h1>
-              </div>
-            </div>
-          </div>
-        </div>
-        
-        <div className="container mx-auto px-4 py-16 max-w-2xl">
-          <div className="text-center">
-            <ShoppingCart className="h-16 w-16 text-muted-foreground mx-auto mb-6" />
-            <h2 className="text-2xl font-bold mb-4">Please Login to View Your Cart</h2>
-            <p className="text-muted-foreground mb-8 max-w-md mx-auto">
-              You need to be logged in to view and manage your photo albums in the cart.
-            </p>
-            <Button onClick={() => navigate('/auth')} size="lg">
-              Login / Sign Up
-            </Button>
-          </div>
-        </div>
+      <div className="min-h-screen flex items-center justify-center text-muted-foreground">
+        Loading your cart…
       </div>
     );
   }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-primary/5 to-accent/10">
+      
       {/* Header */}
-      <div className="border-b bg-background/50 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-3 sm:px-4 py-3 sm:py-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 sm:gap-4">
-              <Button variant="ghost" size="sm" onClick={() => navigate('/')} className="px-2 sm:px-4">
-                <ArrowLeft className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">Back to Home</span>
-              </Button>
-              <div>
-                <h1 className="text-lg sm:text-2xl font-bold flex items-center gap-2">
-                  <ShoppingCart className="h-5 w-5 sm:h-6 sm:w-6" />
-                  My Cart
-                </h1>
-                <p className="text-xs sm:text-sm text-muted-foreground">
-                  {albums.length} album{albums.length === 1 ? '' : 's'}
-                </p>
-              </div>
-            </div>
-            
-            <div className="flex items-center gap-2 flex-wrap">
-              <Button variant="outline" size="sm" onClick={() => navigate('/upload')} className="flex-1 sm:flex-none">
-                <Plus className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">Create New</span>
-                <span className="sm:hidden">New</span>
-              </Button>
-              {selectedAlbums.length > 0 && (
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => {
-                    selectedAlbums.forEach(albumId => handleDeleteAlbum(albumId));
-                  }}
-                  className="flex-1 sm:flex-none"
-                >
-                  <Trash2 className="h-4 w-4 sm:mr-2" />
-                  <span className="hidden sm:inline">Delete Selected</span>
-                  <span className="sm:hidden">Delete</span> ({selectedAlbums.length})
-                </Button>
-              )}
+      <div className="border-b bg-background/60 backdrop-blur-md sticky top-0 z-50">
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+          
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="sm" onClick={() => navigate("/")}>
+              <ArrowLeft className="h-4 w-4 mr-1" /> Back
+            </Button>
+
+            <div>
+              <h1 className="text-xl font-bold flex items-center gap-2">
+                <ShoppingCart className="h-5 w-5" /> My Cart
+              </h1>
+              <p className="text-xs text-muted-foreground">
+                {cartItems.length} item(s)
+              </p>
             </div>
           </div>
+
+          <Button variant="outline" onClick={() => navigate("/upload")}>
+            <Plus className="h-4 w-4 mr-2" /> Create New
+          </Button>
         </div>
       </div>
 
-      <div className="container mx-auto px-3 sm:px-4 py-4 sm:py-8 max-w-7xl overflow-x-hidden">
-        {albums.length === 0 ? (
-          // Empty Cart State
-          <div className="text-center py-16">
-            <ShoppingCart className="h-16 w-16 text-muted-foreground mx-auto mb-6" />
-            <h2 className="text-2xl font-bold mb-4">Your cart is empty</h2>
-            <p className="text-muted-foreground mb-8 max-w-md mx-auto">
-              Start creating beautiful photo albums to add them to your cart and order high-quality printed books.
-            </p>
-            <Button onClick={() => navigate('/upload')} size="lg">
-              <Plus className="h-5 w-5 mr-2" />
-              Create Your First Album
-            </Button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-8">
-            {/* Cart Items */}
-            <div className="lg:col-span-2 space-y-4 sm:space-y-6">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base sm:text-xl font-semibold">Your Albums</h2>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleSelectAll}
-                  className="text-xs sm:text-sm"
-                >
-                  {selectedAlbums.length === albums.length ? 'Deselect' : 'Select All'}
-                </Button>
-              </div>
-
-              <div className="space-y-3 sm:space-y-4">
-                {albums.map((album) => (
-                  <CartItem
-                    key={album.id}
-                    album={album}
-                    isSelected={selectedAlbums.includes(album.id)}
-                    onSelect={(selected) => handleSelectAlbum(album.id, selected)}
-                    onEdit={() => navigate(`/editor/${album.id}`)}
-                    onDelete={() => handleDeleteAlbum(album.id)}
-                  />
-                ))}
-              </div>
+      {/* Body */}
+      <div className="container mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* LEFT: CART ITEMS */}
+        <div className="lg:col-span-2 space-y-4">
+          {cartItems.length === 0 ? (
+            <div className="text-center py-16 text-muted-foreground">
+              <ShoppingCart className="h-10 w-10 mx-auto mb-3" />
+              <p>Your cart is empty</p>
             </div>
+          ) : (
+            cartItems.map((entry) => (
+             <CartItem
+  key={entry.id}
+  album={entry.album_detail}
+  quantity={entry.quantity}                            // 🔥 NEW
+  isSelected={selected.includes(entry.album)}
+  onSelect={() => toggleSelect(entry.album)}
+  onDelete={() => handleDelete(entry.id, entry.album)}
+  onEdit={() => navigate(`/editor/${entry.album}`)}
+  onQuantityChange={(newQty) => updateQuantity(entry.id, newQty)}   // 🔥 NEW
+/>
+            ))
+          )}
+        </div>
 
-            {/* Order Summary */}
-            <div className="lg:col-span-1">
-              <div className="lg:sticky lg:top-24">
-                <OrderSummary
-                  selectedAlbums={selectedAlbumsData}
-                  totalPrice={totalPrice}
-                  onCheckout={() => {}}
-                />
-              </div>
-            </div>
-          </div>
-        )}
+        {/* RIGHT: ORDER SUMMARY */}
+        <OrderSummary selectedAlbums={selectedAlbums} />
+
+
+
       </div>
     </div>
   );

@@ -2,7 +2,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { Routes, Route } from "react-router-dom";
+
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Upload from "./pages/Upload";
@@ -17,6 +18,10 @@ import RefundPolicyPage from "./pages/CancellationPolicy";
 import TermsPage from "./pages/TermsandCondition";
 import ShippingPolicyPage from "./pages/ShippingandDelivery";
 import FaqPage from "./pages/Faq";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
+import Profile from "./pages/Profile";
+import TrackOrder from "./pages/track-order";
+
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -24,25 +29,37 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Index />} />
-          <Route path="/auth" element={<Auth />} />
-          <Route path="/upload" element={<Upload />} />
-          <Route path="/editor/:albumId" element={<Editor />} />
-          <Route path="/page-editor/:albumId/:pageIndex" element={<PageEditor />} />
-          <Route path="/cart" element={<Cart />} />
-          <Route path="/blogs" element={<BlogListPage />} />
-          <Route path="/blogs/:slug" element={<BlogDetailPage />} />
-          <Route path="/privacy" element={<PrivacyPolicyPage />} />
-          <Route path="/cancellation-refund" element={<RefundPolicyPage />} />
-          <Route path="/shipping" element={<ShippingPolicyPage />} />
-          <Route path="/terms" element={<TermsPage />} />
-          <Route path="/faq" element={<FaqPage />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
+
+      {/* ❌ removed BrowserRouter */}
+      {/* BrowserRouter is already in main.tsx */}
+
+      <Routes>
+        <Route path="/" element={<Index />} />
+        <Route path="/auth" element={<Auth />} />
+        <Route path="/upload" element={<Upload />} />
+        <Route path="/editor/:albumId" element={<Editor />} />
+        <Route path="/page-editor/:albumId/:pageIndex" element={<PageEditor />} />
+        <Route path="/cart" element={<Cart />} />
+        <Route path="/blogs" element={<BlogListPage />} />
+        <Route path="/blogs/:slug" element={<BlogDetailPage />} />
+        <Route path="/privacy" element={<PrivacyPolicyPage />} />
+        <Route path="/cancellation-refund" element={<RefundPolicyPage />} />
+        <Route path="/shipping" element={<ShippingPolicyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/faq" element={<FaqPage />} />
+        <Route path="/track-order" element={<TrackOrder />} />
+
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <Profile />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route path="*" element={<NotFound />} />
+      </Routes>
     </TooltipProvider>
   </QueryClientProvider>
 );

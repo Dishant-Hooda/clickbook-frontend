@@ -35,7 +35,7 @@ interface OfferModalProps {
 
 const DEFAULT_API =
   import.meta.env.VITE_OFFERS_API ??
-  "http://127.0.0.1:8000/api/offers/";
+  "https://admin.clickbook.world/api/offers/";
 
 
 function withinWindow(start?: string | null, end?: string | null) {
