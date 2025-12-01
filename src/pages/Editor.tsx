@@ -197,7 +197,7 @@ export const Editor = () => {
       }
 
       // Primary fetch
-      const url = `${API_BASE}api/albums/${albumId}/`;
+      const url = `${API_BASE}/api/albums/${albumId}/`;
       console.log("[Editor] fetching album detail:", url);
       const albumRes = await fetch(url, {
         method: "GET",
