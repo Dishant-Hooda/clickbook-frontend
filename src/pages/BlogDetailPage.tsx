@@ -16,11 +16,11 @@ export default function BlogDetailPage() {
   const contentRef = useRef<HTMLDivElement | null>(null);
 
   const { data: post, loading, error } = useFetch<BlogPost>(
-    `${API_BASE}api/blog/${slug}/`
+    `${API_BASE}/api/blog/${slug}/`
   );
 
   const { data: related } = useFetch<BlogPost[]>(
-    `${API_BASE}api/blog/?limit=3&exclude=${slug}`
+    `${API_BASE}/api/blog/?limit=3&exclude=${slug}`
   );
 
   const [progress, setProgress] = useState(0);

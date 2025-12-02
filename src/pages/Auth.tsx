@@ -201,8 +201,8 @@ const Auth = () => {
                     id="otp"
                     type="text"
                     inputMode="numeric"
-                    placeholder="6-digit OTP"
-                    maxLength={6}
+                    placeholder="5-digit OTP"
+                    maxLength={5}
                     value={formData.otp}
                     onChange={(e) =>
                       setFormData({ ...formData, otp: e.target.value })

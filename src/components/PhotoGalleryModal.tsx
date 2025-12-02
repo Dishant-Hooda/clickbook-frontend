@@ -58,7 +58,7 @@ export const PhotoGalleryModal = ({
     if (!albumId) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}api/albums/${albumId}/photos/`, {
+      const res = await fetch(`${API_BASE}/api/albums/${albumId}/photos/`, {
         headers: {
           "Content-Type": "application/json",
           ...authHeader(),
@@ -129,7 +129,7 @@ export const PhotoGalleryModal = ({
         fd.append("album_id", albumId);
         fd.append("image", file);
 
-        const res = await fetch(`${API_BASE}api/upload-photo/`, {
+        const res = await fetch(`${API_BASE}/api/upload-photo/`, {
           method: "POST",
           headers: {
             ...authHeader(), // don't manually set Content-Type for FormData

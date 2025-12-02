@@ -300,7 +300,7 @@ const PageEditor = () => {
         };
 
         // PATCH album description using Django endpoint
-        const res = await fetch(`${API_BASE}api/albums/${albumId}/update/`, {
+        const res = await fetch(`${API_BASE}/api/albums/${albumId}/update/`, {
           method: "PATCH",
           headers: authHeader(true),
           body: JSON.stringify({ description: JSON.stringify(updatedDescription) }),
@@ -329,7 +329,7 @@ const PageEditor = () => {
   // After album creation - optional sync endpoint (kept)
   const syncAlbum = async (album) => {
     try {
-      const res = await fetch(`${API_BASE}api/sync-album/`, {
+      const res = await fetch(`${API_BASE}/api/sync-album/`, {
         method: "POST",
         headers: authHeader(true),
         body: JSON.stringify({
@@ -340,7 +340,7 @@ const PageEditor = () => {
         }),
       });
       const data = await res.json();
-      console.log("Album synced:", data);
+
     } catch (err) {
       console.error("Error syncing album:", err);
     }
@@ -356,7 +356,7 @@ const PageEditor = () => {
       }
 
       // Load album via Django API
-      const albumRes = await fetch(`${API_BASE}api/albums/${albumId}/`, {
+      const albumRes = await fetch(`${API_BASE}/api/albums/${albumId}/`, {
         method: "GET",
         headers: authHeader(true),
       });
@@ -387,7 +387,7 @@ const PageEditor = () => {
       }
 
       // Load photos via Django API
-      const photosRes = await fetch(`${API_BASE}api/albums/${albumId}/photos/`, {
+      const photosRes = await fetch(`${API_BASE}/api/albums/${albumId}/photos/`, {
         method: "GET",
         headers: authHeader(true),
       });
@@ -847,7 +847,7 @@ const PageEditor = () => {
 
       // Delete via Django endpoint
       try {
-        const res = await fetch(`${API_BASE}api/photos/${selectedPhoto.id}/delete/`, {
+        const res = await fetch(`${API_BASE}/api/photos/${selectedPhoto.id}/delete/`, {
           method: "DELETE",
           headers: authHeader(false),
         });
@@ -1238,7 +1238,7 @@ const PageEditor = () => {
       }
 
       // PATCH photo caption
-      const res = await fetch(`${API_BASE}api/photos/${selectedPhoto.id}/update/`, {
+      const res = await fetch(`${API_BASE}/api/photos/${selectedPhoto.id}/update/`, {
         method: "PATCH",
         headers: authHeader(true),
         body: JSON.stringify({ caption: updatedCaptionData }),
@@ -1336,7 +1336,7 @@ const PageEditor = () => {
     fd.append("album_id", String(albumId));
     fd.append("image", file);
 
-    const uploadResponse = await fetch(`${API_BASE}api/upload-photo/`, {
+    const uploadResponse = await fetch(`${API_BASE}/api/upload-photo/`, {
       method: "POST",
       headers: authHeader(false), // ⛔ important: NO Content-Type
       body: fd,
@@ -1362,7 +1362,7 @@ const PageEditor = () => {
     // ------------------------------------------------------------
     // 4) SAVE TRANSFORM DATA + SNAPSHOT URL TO THE SELECTED PHOTO
     // ------------------------------------------------------------
-    const patchRes = await fetch(`${API_BASE}api/photos/${selectedPhoto.id}/update/`, {
+    const patchRes = await fetch(`${API_BASE}/api/photos/${selectedPhoto.id}/update/`, {
 
         method: "PATCH",
         headers: authHeader(true),
@@ -1416,7 +1416,7 @@ const PageEditor = () => {
         // include photo_id to instruct backend to replace the existing photo (backend should support this)
         fd.append("photo_id", String(selectedPhoto.id));
 
-        const uploadRes = await fetch(`${API_BASE}api/upload-photo/`, {
+        const uploadRes = await fetch(`${API_BASE}/api/upload-photo/`, {
           method: "POST",
           headers: authHeader(false),
           body: fd,
@@ -1856,7 +1856,7 @@ const PageEditor = () => {
       fd.append("album_id", String(albumId));
       fd.append("file", file);
 
-      const uploadRes = await fetch(`${API_BASE}api/upload-photo/`, {
+      const uploadRes = await fetch(`${API_BASE}/api/upload-photo/`, {
         method: "POST",
         headers: authHeader(false),
         body: fd,

@@ -182,12 +182,12 @@ export const Editor = () => {
   const loadAlbumData = async () => {
     setLoading(true);
     try {
-      console.log("[Editor] loadAlbumData start", { albumId });
+
 
       // debug: show stored user info
       try {
         const raw = localStorage.getItem("user");
-        console.log("[Editor] localStorage.user:", raw);
+
       } catch { }
 
       if (!albumId) {
@@ -198,20 +198,20 @@ export const Editor = () => {
 
       // Primary fetch
       const url = `${API_BASE}/api/albums/${albumId}/`;
-      console.log("[Editor] fetching album detail:", url);
+
       const albumRes = await fetch(url, {
         method: "GET",
         headers: { "Content-Type": "application/json", ...authHeader() },
       });
 
-      console.log("[Editor] albumRes status:", albumRes.status);
+
       let albumJson: any = null;
       try {
         albumJson = await albumRes.clone().json().catch(() => null);
-        console.log("[Editor] albumRes body:", albumJson);
+
       } catch (err) {
         const txt = await albumRes.clone().text().catch(() => "");
-        console.log("[Editor] albumRes text:", txt);
+
       }
 
       if (!albumRes.ok) {
@@ -226,21 +226,21 @@ export const Editor = () => {
           toast({ title: "Album not found", description: "The album doesn't exist (404). Trying fallback... ", variant: "destructive" });
           console.warn("[Editor] 404 for album. Trying fallback list search");
           // fallback: try listing user's albums to see if one exists
-          const listUrl = `${API_BASE}api/albums/`;
+          const listUrl = `${API_BASE}/api/albums/`;
           const listRes = await fetch(listUrl, { method: "GET", headers: { "Content-Type": "application/json", ...authHeader() } });
-          console.log("[Editor] listRes status:", listRes.status);
+
           const listJson = await listRes.clone().json().catch(() => null);
-          console.log("[Editor] listRes body:", listJson);
+
           // if list contains photos, print them
           if (Array.isArray(listJson) && listJson.length) {
-            console.log("[Editor] Albums available:", listJson.map((a: any) => ({ id: a.id, title: a.title })));
+    
             // try to find album by some heuristic: same title, same created_at, or any that has photos
             const matched = listJson.find((a: any) => String(a.id) === String(albumId) || (a.photos && a.photos.length));
             if (matched) {
               console.warn("[Editor] Found an album from list that might match. Opening it:", matched.id);
               setAlbum(matched);
               // Load photos for matched.id
-              const photosRes2 = await fetch(`${API_BASE}api/albums/${matched.id}/photos/`, { headers: { "Content-Type": "application/json", ...authHeader() } });
+              const photosRes2 = await fetch(`${API_BASE}/api/albums/${matched.id}/photos/`, { headers: { "Content-Type": "application/json", ...authHeader() } });
               const photosJson2 = await photosRes2.json().catch(() => []);
               setPhotos(Array.isArray(photosJson2) ? photosJson2.sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0)) : []);
               setLoading(false);
@@ -277,7 +277,7 @@ export const Editor = () => {
       }
 
       // now fetch photos
-      const photosRes = await fetch(`${API_BASE}api/albums/${albumId}/photos/`, {
+      const photosRes = await fetch(`${API_BASE}/api/albums/${albumId}/photos/`, {
         method: "GET",
         headers: { "Content-Type": "application/json", ...authHeader() },
       });
@@ -301,7 +301,7 @@ export const Editor = () => {
     if (!album) return;
     setSaving(true);
     try {
-      const res = await fetch(`${API_BASE}api/albums/${album.id}/update/`, {
+      const res = await fetch(`${API_BASE}/api/albums/${album.id}/update/`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -342,7 +342,7 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
   const reorderPhotosOnServer = async (orderedPhotoIds: number[]) => {
     if (!album) return;
     try {
-      const res = await fetch(`${API_BASE}api/albums/${album.id}/reorder/`, {
+      const res = await fetch(`${API_BASE}/api/albums/${album.id}/reorder/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -376,7 +376,7 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
       fd.append("album_id", String(album.id));
       fd.append("image", file);
 
-      const res = await fetch(`${API_BASE}api/upload-photo/`, {
+      const res = await fetch(`${API_BASE}/api/upload-photo/`, {
         method: "POST",
         headers: {
           ...authHeader(), // don't set content-type for multipart
@@ -408,7 +408,7 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
       fd.append("album_id", String(album.id));
       fd.append("image_url", imageUrl); // ✅ this matches backend key
 
-      const res = await fetch(`${API_BASE}api/upload-photo/`, {
+      const res = await fetch(`${API_BASE}/api/upload-photo/`, {
         method: "POST",
         headers: {
           ...authHeader(),
@@ -439,7 +439,7 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
   // DELETE photo
   const deletePhoto = async (photoId: number) => {
     try {
-      const res = await fetch(`${API_BASE}api/photos/${photoId}/delete/`, {
+      const res = await fetch(`${API_BASE}/api/photos/${photoId}/delete/`, {
         method: "DELETE",
         headers: { ...authHeader() },
       });
@@ -459,7 +459,7 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
     setGeneratingPdf(true);
     try {
       // If backend returns PDF binary at this route:
-      const res = await fetch(`${API_BASE}api/albums/${albumId}/download/`, {
+      const res = await fetch(`${API_BASE}/api/albums/${albumId}/download/`, {
         method: "GET",
         headers: {
           ...authHeader(),
