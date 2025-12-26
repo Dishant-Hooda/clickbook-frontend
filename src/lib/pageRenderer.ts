@@ -1,6 +1,9 @@
 import { Canvas as FabricCanvas, Image as FabricImage, Rect, Textbox } from "fabric";
+import { getSlots } from "./layoutSlots";
+
 
 export interface PageRenderData {
+   layout?: PageLayout;
   imageUrl: string;
   transformData?: {
     left: number;
@@ -359,3 +362,20 @@ export function parseCaptionData(caption: string | null | undefined): {
     return { transformData: null, actualCaption: caption };
   }
 }
+
+
+type LayoutItem = {
+  imageUrl?: string;
+  zoom?: number;
+  offsetX?: number;
+  offsetY?: number;
+};
+
+type PageLayout = {
+  template: string;
+  backgroundColor?: string;
+  items: LayoutItem[];
+};
+
+
+

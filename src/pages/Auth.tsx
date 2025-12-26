@@ -3,348 +3,179 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { requestWhatsAppOTP, verifyWhatsAppOTP } from "@/lib/api";
 
+
+function randomCuteName() {
+  const adjectives = [
+    "Sunny", "Clever", "Happy", "Magic", "Spark", "Gentle", "Brave",
+    "Cosmic", "Dreamy", "Lucky", "Royal", "Swift", "Golden", "Charming"
+  ];
+
+  const nouns = [
+    "Panda", "Tiger", "Unicorn", "Koala", "Phoenix", "Dancer",
+    "Wizard", "Star", "Pixel", "Rider", "Knight", "Angel", "Creator"
+  ];
+
+  const adj = adjectives[Math.floor(Math.random() * adjectives.length)];
+  const noun = nouns[Math.floor(Math.random() * nouns.length)];
+  const num = Math.floor(100 + Math.random() * 900);
+
+  return `${adj}${noun}${num}`; // → SparkUnicorn428 ✨
+}
+
+
 const Auth = () => {
-  const [step, setStep] = useState<"register" | "login" | "verify">("register");
-  const [formData, setFormData] = useState({
-    fullName: "",
-    email: "",
-    phoneNumber: "",
-    otp: "",
-  });
+  const [step, setStep] = useState<"phone" | "otp">("phone");
+  const [phone, setPhone] = useState("");
+  const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
-  const otpInputRef = useRef<HTMLInputElement>(null);
+
+  const otpRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  // Redirect if already logged in
+  // If already logged in → return back
   useEffect(() => {
-    const user = localStorage.getItem("user");
-    if (user) navigate("/");
-  }, [navigate]);
+    if (localStorage.getItem("access")) {
+      const last = localStorage.getItem("redirect_after_login") || "/";
+      localStorage.removeItem("redirect_after_login");
+      navigate(last, { replace: true });
+    }
+  }, []);
 
-  // ⏱️ Countdown for resend OTP
+  useEffect(() => {
+    if (step === "otp") setTimeout(() => otpRef.current?.focus(), 300);
+  }, [step]);
+
   useEffect(() => {
     if (resendTimer > 0) {
-      const timer = setTimeout(() => setResendTimer(resendTimer - 1), 1000);
+      const timer = setTimeout(() => setResendTimer((s) => s - 1), 1000);
       return () => clearTimeout(timer);
     }
   }, [resendTimer]);
 
-  // Focus OTP input when verify screen opens
-  useEffect(() => {
-    if (step === "verify") {
-      setTimeout(() => otpInputRef.current?.focus(), 300);
-    }
-  }, [step]);
+  // ------------------------------- SEND OTP -------------------------------
+  const sendOTP = async () => {
+    if (!phone || phone.length !== 10)
+      return toast({ title: "Invalid Number", description: "Enter 10 digit mobile number", variant: "destructive" });
 
-  const handleSendOTP = async (isSignup: boolean, e: React.FormEvent) => {
-    e.preventDefault();
     setLoading(true);
     try {
-      const res = await requestWhatsAppOTP(
-        formData.fullName,
-        formData.email,
-        formData.phoneNumber
-      );
-      if (res.message) {
-        toast({
-          title: "OTP Sent",
-          description: "Please check your WhatsApp for the OTP.",
-        });
-        setStep("verify");
-        setResendTimer(120); // 2 min timer
-      } else {
-        toast({
-          title: "Error sending OTP",
-          description: res.error || "Something went wrong.",
-          variant: "destructive",
-        });
-      }
-    } catch (err: any) {
-      toast({
-        title: "Error sending OTP",
-        description: err.response?.data?.error || "Something went wrong.",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleVerifyOTP = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      const res = await verifyWhatsAppOTP(formData.phoneNumber, formData.otp);
-      if (res.message) {
-        toast({
-          title: "Success",
-          description: "Account verified successfully!",
-        });
-
-        localStorage.setItem(
-          "user",
-          JSON.stringify({
-            fullName: formData.fullName,
-            email: formData.email,
-            phoneNumber: formData.phoneNumber,
-          })
-        );
-
-        navigate("/");
-      } else {
-        toast({
-          title: "Verification Failed",
-          description: res.error || "Invalid or expired OTP.",
-          variant: "destructive",
-        });
-      }
-    } catch (err: any) {
-      toast({
-        title: "Verification Failed",
-        description: err.response?.data?.error || "Invalid or expired OTP.",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleResendOTP = async () => {
-    if (resendTimer > 0) return;
-
-    try {
-      const res = await requestWhatsAppOTP(
-        formData.fullName,
-        formData.email,
-        formData.phoneNumber
-      );
-      if (res.message) {
-        toast({
-          title: "OTP Resent",
-          description: "Check your WhatsApp again.",
-        });
-        setResendTimer(120); // reset timer
+      const res = await requestWhatsAppOTP(phone);
+      if (res?.message) {
+        toast({ title: "OTP Sent 📩", description: "Check WhatsApp" });
+        setStep("otp");
+        setResendTimer(60);
       }
     } catch {
-      toast({
-        title: "Error",
-        description: "Unable to resend OTP. Try again later.",
-        variant: "destructive",
-      });
+      toast({ title: "Failed", description: "Unable to send OTP", variant: "destructive" });
     }
+    setLoading(false);
+  };
+
+  // ------------------------------ VERIFY OTP ------------------------------
+  const verify = async () => {
+    if (otp.length < 4) return;
+
+    setLoading(true);
+    try {
+      const res = await verifyWhatsAppOTP(phone, otp);
+      if (res?.access) {
+        toast({ title: "Welcome 🎉", description: "Logged in successfully" });
+
+        localStorage.setItem("access", res.access);
+        localStorage.setItem("refresh", res.refresh);
+        localStorage.setItem("phone", phone);
+
+        // return user where he came from
+        const last = localStorage.getItem("redirect_after_login") || "/";
+        navigate(last);
+      }
+    } catch {
+      toast({ title: "Invalid OTP ❌", description: "Try again", variant: "destructive" });
+    }
+    setLoading(false);
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-primary/5 to-accent/10 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-            ClickBook
-          </h1>
-          <p className="text-muted-foreground mt-2">
-            Create beautiful photo albums in seconds
+    <div className="min-h-screen flex items-center justify-center  p-5">
+
+      <Card className="w-full max-w-md bg-white/10 border-white/20 backdrop-blur-xl shadow-2xl rounded-2xl p-2">
+
+        <CardHeader>
+          <CardTitle className="text-center text-4xl font-extrabold drop-shadow">
+            ClickBook <span className="text-primary">World</span>
+          </CardTitle>
+          <p className="text-center  mt-1 text-sm">
+            Secure WhatsApp OTP Login
           </p>
-        </div>
+        </CardHeader>
 
-        {/* Auth Card */}
-        <Card className="shadow-xl border-0 bg-card/50 backdrop-blur-sm">
-          <CardHeader>
-            <CardTitle className="text-center">
-              {step === "verify" ? "Verify OTP" : "Welcome to ClickBook"}
-            </CardTitle>
-            <CardDescription className="text-center">
-              {step === "verify"
-                ? "Enter the OTP sent to your WhatsApp"
-                : "Sign in or create an account"}
-            </CardDescription>
-          </CardHeader>
+        <CardContent className="space-y-7 mt-2">
 
-          <CardContent>
-            {step === "verify" ? (
-              // ✅ OTP Verification Step
-              <form onSubmit={handleVerifyOTP} className="space-y-4">
-                <p className="text-center text-muted-foreground text-sm mb-2">
-                  OTP sent to{" "}
-                  <span className="font-medium text-foreground">
-                    +91 {formData.phoneNumber}
-                  </span>
-                </p>
+          {step === "phone" && (
+            <>
+              <Label className=" text-sm tracking-wide">Mobile Number</Label>
 
-                <div className="flex justify-center">
-                  <button
-                    type="button"
-                    onClick={() => setStep("login")}
-                    className="text-sm text-emerald-600 hover:underline"
-                  >
-                    Edit Number
-                  </button>
-                </div>
+              <Input
+                placeholder="Enter WhatsApp Number"
+                value={phone}
+                maxLength={10}
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
+                className="text-center text-lg font-medium tracking-wide"
+              />
 
-                <div className="space-y-2">
-                  <Label htmlFor="otp">Enter OTP</Label>
-                  <Input
-                    ref={otpInputRef}
-                    id="otp"
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="5-digit OTP"
-                    maxLength={5}
-                    value={formData.otp}
-                    onChange={(e) =>
-                      setFormData({ ...formData, otp: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-
-                <Button
-                  type="submit"
-                  className="w-full"
-                  variant="gradient"
-                  disabled={loading}
-                >
-                  {loading ? "Verifying..." : "Verify OTP"}
-                </Button>
-
-                <div className="text-center mt-3 text-sm">
-                  {resendTimer > 0 ? (
-                    <p className="text-muted-foreground">
-                      Resend available in{" "}
-                      <span className="text-foreground font-medium">
-                        {resendTimer}s
-                      </span>
-                    </p>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleResendOTP}
-                      className="text-emerald-600 hover:underline"
-                    >
-                      Resend OTP
-                    </button>
-                  )}
-                </div>
-              </form>
-            ) : (
-              // ✅ Tabs for Signup / Login
-              <Tabs
-                value={step}
-                onValueChange={(val) =>
-                  setStep(val as "register" | "login" | "verify")
-                }
+              <Button
+                className="w-full h-12 text-lg font-semibold transition-all hover:scale-[1.02]"
+                onClick={sendOTP}
+                disabled={loading}
               >
-                <TabsList className="grid w-full grid-cols-2 mb-4">
-                  <TabsTrigger value="login">Login</TabsTrigger>
-                  <TabsTrigger value="register">Sign Up</TabsTrigger>
-                </TabsList>
+                {loading ? "Sending..." : "Send OTP"}
+              </Button>
+            </>
+          )}
 
+          {step === "otp" && (
+            <>
+              <p className="text-center text-sm">
+                OTP sent to <b className="">+91 {phone}</b>
+              </p>
 
-                {/* Login Tab */}
-                <TabsContent value="login">
-                  <form onSubmit={(e) => handleSendOTP(false, e)} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="phone-login">Phone Number</Label>
-                      <Input
-                        id="phone-login"
-                        type="text"
-                        placeholder="Enter your WhatsApp number"
-                        value={formData.phoneNumber}
-                        onChange={(e) =>
-                          setFormData({ ...formData, phoneNumber: e.target.value })
-                        }
-                        required
-                      />
-                    </div>
+              <Label className=" text-sm">Enter OTP</Label>
 
-                    <Button
-                      type="submit"
-                      className="w-full"
-                      variant="gradient"
-                      disabled={loading}
-                    >
-                      {loading ? "Sending OTP..." : "Send OTP"}
-                    </Button>
-                  </form>
-                </TabsContent>
+              <Input
+                ref={otpRef}
+                placeholder="_ _ _ _"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                maxLength={6}
+                className="tracking-[12px] text-center text-xl font-bold"
+              />
 
+              <Button className="w-full h-12 text-lg font-semibold" onClick={verify} disabled={loading}>
+                {loading ? "Verifying..." : "Verify OTP"}
+              </Button>
 
-                {/* Sign Up Tab */}
-                <TabsContent value="register">
-                  <form
-                    onSubmit={(e) => handleSendOTP(true, e)}
-                    className="space-y-4"
-                  >
-                    <div className="space-y-2">
-                      <Label htmlFor="fullName">Full Name</Label>
-                      <Input
-                        id="fullName"
-                        type="text"
-                        placeholder="Enter your full name"
-                        value={formData.fullName}
-                        onChange={(e) =>
-                          setFormData({ ...formData, fullName: e.target.value })
-                        }
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="email">Email</Label>
-                      <Input
-                        id="email"
-                        type="email"
-                        placeholder="Enter your email"
-                        value={formData.email}
-                        onChange={(e) =>
-                          setFormData({ ...formData, email: e.target.value })
-                        }
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="phone">Phone Number</Label>
-                      <Input
-                        id="phone"
-                        type="text"
-                        placeholder="Enter your WhatsApp number (10 digits)"
-                        value={formData.phoneNumber}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            phoneNumber: e.target.value,
-                          })
-                        }
-                        required
-                      />
-                    </div>
-                    <Button
-                      type="submit"
-                      className="w-full"
-                      variant="gradient"
-                      disabled={loading}
-                    >
-                      {loading ? "Sending OTP..." : "Send OTP"}
-                    </Button>
-                  </form>
-                </TabsContent>
-              </Tabs>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+              <div className="text-center text-sm mt-2">
+                {resendTimer > 0 ? (
+                  <p className="">
+                    Resend OTP in <span className="text-primary font-semibold">{resendTimer}s</span>
+                  </p>
+                ) : (
+                  <button onClick={sendOTP} className="text-primary font-semibold hover:underline">
+                    Resend OTP
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+
+        </CardContent>
+      </Card>
     </div>
   );
 };

@@ -6,11 +6,11 @@ import { Trash2, Edit3, Images, Plus, Minus } from "lucide-react";
 interface Album {
   id: number;
   title: string;
-  description?: string;
-  photoCount: number;
   photos: string[];
-  created_at: string;
+  pageCount?: number;   // 🔥 optional, if backend sends it
+  cover_image?: string; // 🔥 optional (future-safe)
 }
+
 
 interface CartItemProps {
   album: Album;
@@ -31,6 +31,7 @@ const CartItem = ({
   onEdit,
   onQuantityChange,
 }: CartItemProps) => {
+  console.log("🛒 Cart album data:", album);
 
   const coverImage = album.photos?.[0] || null;
 
@@ -66,12 +67,10 @@ const CartItem = ({
             {album.title}
           </h3>
 
-          <p className="text-xs text-muted-foreground truncate max-w-sm mb-1">
-            {album.description || "No description"}
-          </p>
+         
 
           <p className="text-xs font-medium text-primary mb-2">
-            {album.photoCount} photos
+            {album.pageCount} Pages
           </p>
 
           {/* 🔥 QUANTITY CONTROLS */}

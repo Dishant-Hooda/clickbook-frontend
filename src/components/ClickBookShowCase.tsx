@@ -31,9 +31,11 @@ export default function ClickbookShowcase() {
           <span className="line-through opacity-60 ml-1">2499</span>
         </div>
         <div className="mt-6">
-          <Button size="lg" className="bg-emerald-400 hover:bg-emerald-500 text-white">
-            Upload Photos to Begin
-          </Button>
+          <a href="/upload">
+            <Button size="lg" className="bg-emerald-400 hover:bg-emerald-500 text-white">
+              Upload Photos to Begin
+            </Button>
+          </a>
         </div>
       </div>
 

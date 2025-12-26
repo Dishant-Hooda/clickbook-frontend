@@ -15,11 +15,7 @@ const Cart = () => {
   const [cartItems, setCartItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<number[]>([]);
-  const [pricing, setPricing] = useState({
-    base_price: 2100,
-    base_pages: 20,
-    extra_page_price: 150,
-  });
+
 
   const user = JSON.parse(localStorage.getItem("user") || "{}");
   const isLoggedIn = user?.phoneNumber; // Your login system
@@ -53,14 +49,8 @@ const loadEverything = async () => {
 };
 
 
-  // -------------------------
-  // LOAD PRICING
-  // -------------------------
-  useEffect(() => {
-    api.get("/api/pricing/")
-      .then((res) => setPricing(res.data))
-      .catch(() => {});
-  }, []);
+
+
 
   useEffect(() => {
   const handler = () => {
@@ -71,26 +61,19 @@ const loadEverything = async () => {
   return () => window.removeEventListener("cart-updated", handler);
 }, []);
 
-  const calculatePrice = (album: any) => {
-  const count = album.photoCount || album.photos?.length || 0;
-  const extraPages = Math.max(0, count - pricing.base_pages);
-  return Number(pricing.base_price) + extraPages * Number(pricing.extra_page_price);
-};
 
 
 const selectedAlbums = cartItems
   .filter((it) => selected.includes(it.album))
-  .map((it) => {
-  const unit = calculatePrice(it.album_detail);
-  return {
-    cartId: it.id,                      // ✅ REAL CART ITEM ID
-    albumId: it.album,                  // optional
+  .map((it) => ({
+    cartId: it.id,
+    albumId: it.album,
     ...it.album_detail,
     quantity: it.quantity,
-    unitPrice: unit,
-    lineTotal: unit * it.quantity,
-  };
-});
+    unitPrice: Number(it.unit_price),       // 🔥 FROM BACKEND
+    lineTotal: Number(it.line_total),        // 🔥 FROM BACKEND
+  }));
+
 
 
   const updateQuantity = async (cartId: number, newQty: number) => {
@@ -114,11 +97,6 @@ const selectedAlbums = cartItems
 
 
 
-
-  const totalPrice = selectedAlbums.reduce(
-    (sum, a) => sum + calculatePrice(a),
-    0
-  );
 
   const toggleSelect = (albumId: number) => {
     setSelected((prev) =>

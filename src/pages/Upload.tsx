@@ -52,7 +52,26 @@ type ApiCategory = {
 const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
 
 // 🔥 5MB file limit
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+
+// 🔁 Upload with retry (max 3 retries per file)
+async function uploadWithRetry(
+  apiCall: () => Promise<any>,
+  index: number,
+  retries = 0
+): Promise<any> {
+  try {
+    return await apiCall();
+  } catch (err) {
+    if (retries < 2) {
+      console.warn(`🔁 Retry ${retries + 1}/3 for image ${index}`);
+      return uploadWithRetry(apiCall, index, retries + 1);
+    }
+    throw err;
+  }
+}
+
+
 
 const Upload = () => {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -63,11 +82,17 @@ const Upload = () => {
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [catError, setCatError] = useState<string | null>(null);
   const [progressMap, setProgressMap] = useState<{ [key: number]: number }>({});
+  const [isDragging, setIsDragging] = useState(false);
 
 
   const navigate = useNavigate();
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
+
+  const isLoggedIn = () => {
+    return !!localStorage.getItem("user");
+  };
+
 
   // ✅ Fetch categories from Django
   useEffect(() => {
@@ -137,7 +162,32 @@ const Upload = () => {
     if (opt) setSelectedCategory(opt.value);
   }, [loadingCategories, categories, searchParams]);
 
-  // ✅ File validation
+  const handleDroppedFiles = (files: File[]) => {
+    const validImages = files.filter((file) => {
+      if (!file.type.startsWith("image/")) {
+        toast({
+          title: "Invalid file",
+          description: `${file.name} is not an image.`,
+          variant: "destructive",
+        });
+        return false;
+      }
+
+      if (file.size > MAX_FILE_SIZE) {
+        toast({
+          title: "File too large",
+          description: `${file.name} exceeds 10MB limit.`,
+          variant: "destructive",
+        });
+        return false;
+      }
+
+      return true;
+    });
+
+    setSelectedFiles((prev) => [...prev, ...validImages]);
+  };
+
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files || []);
 
@@ -232,50 +282,45 @@ const Upload = () => {
       const album = albumRes.data;
 
       // ✅ Batch upload function with per-image progress
-      async function uploadInBatches(files: File[], batchSize = 4) {
-        for (let i = 0; i < files.length; i += batchSize) {
-          const batch = files.slice(i, i + batchSize);
+      async function uploadSequentially(files: File[]) {
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
 
-          await Promise.all(
-            batch.map(async (file, index) => {
-              const realIndex = i + index;
-              const formData = new FormData();
-              formData.append("image", file);
-              formData.append("album_id", album.id.toString());
-              formData.append("order", realIndex.toString());
+          const formData = new FormData();
+          formData.append("image", file);
+          formData.append("album_id", album.id.toString());
+          formData.append("order", i.toString()); // ✅ SAFE ORDER
 
-              await api.post("/api/upload-photo/", formData, {
+          await uploadWithRetry(
+            () =>
+              api.post("/api/upload-photo/", formData, {
                 onUploadProgress: (event) => {
-                  if (event.total) {
-                    const percent = (event.loaded / event.total) * 100;
+                  if (!event.total) return;
 
-                    // 🧠 Update individual image progress
-                    setProgressMap((prev) => ({
-                      ...prev,
-                      [realIndex]: percent,
-                    }));
+                  const percent = (event.loaded / event.total) * 100;
 
-                    // 🔢 Also update total progress
-                    const totalProgress =
-                      (Object.values({
-                        ...progressMap,
-                        [realIndex]: percent,
-                      }).reduce((a, b) => a + b, 0) /
-                        selectedFiles.length);
+                  // per-image progress
+                  setProgressMap((prev) => ({
+                    ...prev,
+                    [i]: percent,
+                  }));
 
-                    setUploadProgress(totalProgress);
-                  }
+                  // total progress (simple + correct)
+                  const completed = i;
+                  const total =
+                    ((completed + percent / 100) / files.length) * 100;
+
+                  setUploadProgress(total);
                 },
-              });
-            })
+              }),
+            i
           );
-
-          // Small delay between batches to prevent overload
-          await new Promise((r) => setTimeout(r, 150));
         }
       }
 
-      await uploadInBatches(selectedFiles, 4);
+
+      await uploadSequentially(selectedFiles);
+
 
       toast({
         title: "Upload successful!",
@@ -362,10 +407,53 @@ const Upload = () => {
               <CardDescription>Select images for your album</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-8 text-center hover:border-primary/50 transition-colors">
+              <div
+                onClick={() => {
+                  if (!isLoggedIn()) {
+                    toast({
+                      title: "Please sign in",
+                      description: "Log in to upload photos.",
+                    });
+                    navigate("/auth");
+                  }
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault(); // 🔥 REQUIRED
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => {
+                  setIsDragging(false);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault(); // 🔥 REQUIRED
+                  setIsDragging(false);
+
+                  if (!isLoggedIn()) {
+                    toast({
+                      title: "Please sign in",
+                      description: "Log in to upload photos.",
+                    });
+                    navigate("/auth");
+                    return;
+                  }
+
+                  const files = Array.from(e.dataTransfer.files || []);
+                  handleDroppedFiles(files);
+                }}
+                className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors cursor-pointer
+    ${isDragging
+                    ? "border-primary bg-primary/5"
+                    : "border-muted-foreground/25 hover:border-primary/50"
+                  }`}
+              >
                 <UploadIcon className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                <p className="text-lg font-medium mb-2">Drag & drop your images here</p>
+
+                <p className="text-lg font-medium mb-2">
+                  {isDragging ? "Release to upload" : "Drag & drop your images here"}
+                </p>
+
                 <p className="text-muted-foreground mb-4">or click to browse files</p>
+
                 <Input
                   type="file"
                   multiple
@@ -374,15 +462,38 @@ const Upload = () => {
                   className="hidden"
                   id="file-upload"
                 />
-                <Button asChild variant="outline" size="sm">
-                  <label htmlFor="file-upload" className="cursor-pointer">
-                    Choose Files
-                  </label>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation(); // 🔥 prevents double-trigger
+                    if (!isLoggedIn()) {
+                      localStorage.setItem("redirect_after_login", "/upload");
+                      localStorage.setItem(
+                        "redirect_after_login",
+                        `/upload?category=${selectedCategory || ""}`
+                      );
+
+                      toast({
+                        title: "Please sign in",
+                        description: "You must log in before uploading photos.",
+                      });
+
+                      navigate("/auth");
+                      return;
+                    }
+
+                    document.getElementById("file-upload")?.click();
+                  }}
+                >
+                  Choose Files
                 </Button>
               </div>
 
+
               <p className="text-xs text-muted-foreground mt-2">
-                Max file size: <span className="font-semibold">5MB per image</span>
+                Max file size: <span className="font-semibold">10MB per image</span>
               </p>
 
               {selectedFiles.length > 0 && (

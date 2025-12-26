@@ -10,7 +10,7 @@ import Footer from "@/components/Footer";
 const API_BASE = import.meta.env.VITE_API_BASE;
 
 export default function BlogListPage() {
-  const { data, loading, error } = useFetch<BlogPost[]>(`${API_BASE}api/blog/`);
+  const { data, loading, error } = useFetch<BlogPost[]>(`${API_BASE}/api/blog/`);
 
   return (
     <>

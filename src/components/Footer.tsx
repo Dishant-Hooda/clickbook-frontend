@@ -130,19 +130,7 @@ const Footer = () => {
               </div>
             </div>
 
-            {/* Newsletter */}
-            <div className="space-y-2">
-              <p className="text-sm font-medium">Newsletter</p>
-              <div className="flex space-x-2">
-                <Input placeholder="Enter your email" className="text-sm" />
-                <Button size="sm" variant="default">
-                  Subscribe
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Get updates on new templates and special offers.
-              </p>
-            </div>
+          
           </div>
         </div>
 

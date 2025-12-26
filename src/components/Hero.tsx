@@ -7,8 +7,7 @@ import SecondaryImagesInfiniteStrip from "./SecondaryImagesInfiniteStrip";
 const CategoriesCarousel = lazy(() => import("@/components/CategoriesCarousel"));
 
 // Environment-aware API base, falling back to local dev
-const API_BASE =
-  (import.meta as any).env?.VITE_API_BASE_URL?.replace(/\/$/, "") ?? "https://admin.clickbook.world/";
+const API_BASE = import.meta.env.VITE_API_BASE || "https://admin.clickbook.world";
 
 /** Backend shapes (based on your sample) */
 type CategoryCard = {
@@ -44,7 +43,7 @@ export default function Hero() {
   const navigate = useNavigate();
 
   // Compute the endpoint once
-  const categoriesEndpoint = useMemo(() => `${API_BASE}api/categories/`, []);
+  const categoriesEndpoint = useMemo(() => `${API_BASE}/api/categories/`, []);
 
   // Fetch categories from backend only
   useEffect(() => {

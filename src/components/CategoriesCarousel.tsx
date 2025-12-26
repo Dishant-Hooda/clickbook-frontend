@@ -44,9 +44,10 @@ interface Props {
   /** Optional: show a toast when user taps CTA */
   showToast?: boolean;
 }
+const API_BASE = import.meta.env.VITE_API_BASE || "https://admin.clickbook.world";
 
 export default function CategoriesCarousel({
-  endpoint = `https://admin.clickbook.world/api/categories/`,
+  endpoint = `${API_BASE}/api/categories/`,
   onStartCreate,
   initialCategories = null,
   fetchOnMount = true,
@@ -155,6 +156,7 @@ export default function CategoriesCarousel({
       description: "*change into any layout and colour while editing.",
       ctaText,
       ctaAction,
+      color: cat.accent_color || "from-emerald-400 to-teal-600",
       // color is not required by the current Carousel3D design; add if you switch to gradient headers
       // color: cat.accent_color ? cat.accent_color : "from-emerald-400 to-teal-600",
     };

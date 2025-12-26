@@ -5,8 +5,18 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
+import { useLocation } from "react-router-dom";
+import { getSlots } from "@/lib/layoutSlots";
+import PageThumbnail from "@/components/PageThumbnail";
+import { Text } from "fabric";
+
+
+import {
+  buildCssFilter,
+  resolveAdjustments,
+  DEFAULT_ADJUSTMENTS,
+} from "@/utils/filter";
+
 import {
   ArrowLeft,
   Eye,
@@ -15,7 +25,7 @@ import {
   Palette,
   ShoppingCart,
   Download,
-  Image,
+  Image as ImageIcon,
   Maximize2,
   Trash2,
   Plus,
@@ -26,31 +36,53 @@ import { BookPreview } from "@/components/BookPreview";
 import { PhotoGalleryModal } from "@/components/PhotoGalleryModal";
 import { renderPageToImage, parseCaptionData } from "@/lib/pageRenderer";
 import type { PhotoType } from "@/components/PhotoGalleryModal";
-
-
-/**
- * Editor.tsx
- * Rewritten to use Django backend (fetch) instead of Supabase.
- *
- * Endpoints assumed:
- * GET  /api/albums/<album_id>/
- * GET  /api/albums/<album_id>/photos/
- * PATCH /api/albums/<album_id>/update/
- * POST /api/albums/<album_id>/reorder/   { order: [photoId, ...] }
- * POST /api/upload-photo/  (FormData: album_id, image file OR image_url)
- * DELETE /api/photos/<photo_id>/delete/
- * GET /api/albums/<album_id>/download/   -> binary pdf (optional)
- */
+import { Canvas as FabricCanvas, Image as FabricImage, Rect } from "fabric";
+import { getCaptionStyles } from "@/lib/renderCaption";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "";
 
 type AlbumType = any;
 
+type VisualPage =
+  | { type: "page"; page: AlbumPageType }
+  | { type: "branding" };
+
+
+const normalizeImageUrl = (url?: string) => {
+  if (!url) return "";
+  if (url.startsWith("http")) return url;
+  return `${API_BASE}${url}`;
+};
+
+// AlbumPage coming from Django backend
+type AlbumPageType = {
+  id: number;
+  page_number: number;
+  layout?: {
+    template: string;
+    backgroundColor: string;
+    items: any[];
+  } | null;
+  preview_image?: string | null;
+  preview_image_url?: string | null;
+};
 
 const fontOptions = [
-  { value: "playfair", label: "Playfair Display", family: "Playfair Display, serif" },
-  { value: "montserrat", label: "Montserrat", family: "Montserrat, sans-serif" },
-  { value: "dancing", label: "Dancing Script", family: "Dancing Script, cursive" },
+  {
+    value: "playfair",
+    label: "Playfair Display",
+    family: "Playfair Display, serif",
+  },
+  {
+    value: "montserrat",
+    label: "Montserrat",
+    family: "Montserrat, sans-serif",
+  },
+  {
+    value: "dancing",
+    label: "Dancing Script",
+    family: "Dancing Script, cursive",
+  },
   { value: "lora", label: "Lora", family: "Lora, serif" },
   { value: "pacifico", label: "Pacifico", family: "Pacifico, cursive" },
   { value: "roboto", label: "Roboto", family: "Roboto, sans-serif" },
@@ -76,26 +108,90 @@ const colorOptions = [
   { value: "emerald", label: "Emerald", color: "#059669" },
 ];
 
+const PageSkeleton = () => {
+  return (
+    <div className="absolute inset-0 bg-white">
+      <div className="absolute inset-2 bg-muted/30 overflow-hidden rounded-sm animate-pulse">
+        {/* Caption skeleton */}
+        <div className="absolute top-2 left-1/2 -translate-x-1/2">
+          <div className="h-4 w-24 rounded-full bg-muted/60" />
+        </div>
 
-// Helper — create pages array (1 photo per page + last branding page)
-const createIndividualPages = (photos: PhotoType[]) => {
-  const photoPages = photos.map((photo) => [photo]);
-  photoPages.push([]); // last page (branding)
-  return photoPages;
+        {/* Image slots skeleton */}
+        <div className="absolute inset-0 p-2 grid grid-cols-2 gap-2">
+          <div className="bg-muted/60 rounded" />
+          <div className="bg-muted/60 rounded" />
+          <div className="bg-muted/60 rounded col-span-2" />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const useInView = () => {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!ref.current) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => entry.isIntersecting && setVisible(true),
+      { rootMargin: "200px" }
+    );
+
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return { ref, visible };
+};
+
+function debounce(fn: (...args: any[]) => void, delay: number) {
+  let timer: any;
+  return (...args: any[]) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), delay);
+  };
+}
+
+const LazyPageThumbnail = ({
+  layout,
+  photos,
+  albumBg,
+}: {
+  layout: any;
+  photos: PhotoType[];
+  albumBg?: string;
+}) => {
+  const { ref, visible } = useInView(); // 👈 NO ARGS
+
+  return (
+    <div ref={ref} className="absolute inset-0">
+      {visible ? (
+        <PageThumbnail layout={layout} photos={photos} albumBg={albumBg} />
+      ) : (
+        <PageSkeleton />
+      )}
+    </div>
+  );
 };
 
 export const Editor = () => {
   const { albumId } = useParams<{ albumId: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
-
+  const location = useLocation();
   const [album, setAlbum] = useState<AlbumType | null>(null);
   const [photos, setPhotos] = useState<PhotoType[]>([]);
+  const [albumPages, setAlbumPages] = useState<AlbumPageType[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [selectedFont, setSelectedFont] = useState("playfair");
   const [selectedColor, setSelectedColor] = useState("shield");
-  const [albumDate, setAlbumDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [albumDate, setAlbumDate] = useState(
+    () => new Date().toISOString().split("T")[0]
+  );
   const [addPageModalOpen, setAddPageModalOpen] = useState(false);
   const [coverEditorOpen, setCoverEditorOpen] = useState(false);
   const [bookPreviewOpen, setBookPreviewOpen] = useState(false);
@@ -104,7 +200,9 @@ export const Editor = () => {
   const [pageColor, setPageColor] = useState("#FFFFFF");
   const [coverLayout, setCoverLayout] = useState("classic");
   const [generatingPdf, setGeneratingPdf] = useState(false);
-  const [renderedThumbnails, setRenderedThumbnails] = useState<Record<number, string>>({});
+  const [renderedThumbnails, setRenderedThumbnails] = useState<
+    Record<number, string>
+  >({});
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [isLongPress, setIsLongPress] = useState(false);
@@ -113,190 +211,37 @@ export const Editor = () => {
   const [showMonthTag, setShowMonthTag] = useState(false);
 
   // Helper for auth header
+
+  const normalizeLayout = (raw: any) => {
+    if (!raw) return null;
+
+    // if backend wrapped it
+    if (raw.layout && raw.layout.items) {
+      return raw.layout;
+    }
+
+    // already correct
+    if (raw.items) {
+      return raw;
+    }
+
+    return null;
+  };
+
   const authHeader = () => {
     try {
       const raw = localStorage.getItem("user");
       if (!raw) return {};
       const parsed = JSON.parse(raw);
       if (parsed?.token) {
-        // adjust if your backend expects "Token " or "Bearer "
         return { Authorization: `Token ${parsed.token}` };
       }
-    } catch (err) {
+    } catch {
       // ignore
     }
     return {};
   };
 
-  // Load album when albumId changes
-  useEffect(() => {
-    if (!albumId) {
-      navigate("/upload");
-      return;
-    }
-    loadAlbumData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [albumId]);
-
-  // Render thumbnails when photos change
-  useEffect(() => {
-    const renderThumbnails = async () => {
-      const pages = createIndividualPages(photos);
-      const thumbs: Record<number, string> = {};
-      for (let i = 0; i < pages.length; i++) {
-        const pagePhotos = pages[i];
-        const isLastPage = i === pages.length - 1;
-        if (isLastPage) {
-          const img = await renderPageToImage({
-            imageUrl: "",
-            pageColor: colorOptions.find((c) => c.value === selectedColor)?.color || "#1E40AF",
-            isLastPage: true,
-            canvasWidth: 600,
-            canvasHeight: 600,
-          });
-          thumbs[i] = img;
-        } else if (pagePhotos.length > 0) {
-          const photo = pagePhotos[0];
-          const { transformData } = parseCaptionData(photo.caption || "");
-          const img = await renderPageToImage({
-            imageUrl: photo.image_url,
-            transformData,
-            caption: photo.caption || "",
-            pageColor,
-            canvasWidth: 600,
-            canvasHeight: 600,
-          });
-          thumbs[i] = img;
-        }
-      }
-      setRenderedThumbnails(thumbs);
-    };
-
-    if (photos.length > 0) renderThumbnails();
-  }, [photos, pageColor, selectedColor]);
-
-  // ---------- Backend API Calls (Django) ----------
-
-  // GET album and photos
-  // Replace your loadAlbumData with this diagnostic version
-  const loadAlbumData = async () => {
-    setLoading(true);
-    try {
-
-
-      // debug: show stored user info
-      try {
-        const raw = localStorage.getItem("user");
-
-      } catch { }
-
-      if (!albumId) {
-        console.warn("[Editor] No albumId param, redirecting to /upload");
-        navigate("/upload");
-        return;
-      }
-
-      // Primary fetch
-      const url = `${API_BASE}/api/albums/${albumId}/`;
-
-      const albumRes = await fetch(url, {
-        method: "GET",
-        headers: { "Content-Type": "application/json", ...authHeader() },
-      });
-
-
-      let albumJson: any = null;
-      try {
-        albumJson = await albumRes.clone().json().catch(() => null);
-
-      } catch (err) {
-        const txt = await albumRes.clone().text().catch(() => "");
-
-      }
-
-      if (!albumRes.ok) {
-        // Helpful debugging messages for common statuses
-        if (albumRes.status === 401 || albumRes.status === 403) {
-          toast({ title: "Access denied", description: "Please sign in to edit this album.", variant: "destructive" });
-          console.warn("[Editor] auth error when fetching album");
-          navigate("/auth");
-          return;
-        }
-        if (albumRes.status === 404) {
-          toast({ title: "Album not found", description: "The album doesn't exist (404). Trying fallback... ", variant: "destructive" });
-          console.warn("[Editor] 404 for album. Trying fallback list search");
-          // fallback: try listing user's albums to see if one exists
-          const listUrl = `${API_BASE}/api/albums/`;
-          const listRes = await fetch(listUrl, { method: "GET", headers: { "Content-Type": "application/json", ...authHeader() } });
-
-          const listJson = await listRes.clone().json().catch(() => null);
-
-          // if list contains photos, print them
-          if (Array.isArray(listJson) && listJson.length) {
-    
-            // try to find album by some heuristic: same title, same created_at, or any that has photos
-            const matched = listJson.find((a: any) => String(a.id) === String(albumId) || (a.photos && a.photos.length));
-            if (matched) {
-              console.warn("[Editor] Found an album from list that might match. Opening it:", matched.id);
-              setAlbum(matched);
-              // Load photos for matched.id
-              const photosRes2 = await fetch(`${API_BASE}/api/albums/${matched.id}/photos/`, { headers: { "Content-Type": "application/json", ...authHeader() } });
-              const photosJson2 = await photosRes2.json().catch(() => []);
-              setPhotos(Array.isArray(photosJson2) ? photosJson2.sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0)) : []);
-              setLoading(false);
-              return;
-            }
-          }
-          // if fallback didn't help, redirect
-          navigate("/");
-          setLoading(false);
-          return;
-        }
-        throw new Error(`Failed to fetch album (${albumRes.status})`);
-      }
-
-      // success path
-      setAlbum(albumJson);
-
-      // parse description cover settings if any
-      if (albumJson?.description) {
-        try {
-          const coverSettings = JSON.parse(albumJson.description);
-          if (coverSettings.font) setSelectedFont(coverSettings.font);
-          if (coverSettings.color) setSelectedColor(coverSettings.color);
-          if (coverSettings.date) setAlbumDate(coverSettings.date);
-          if (coverSettings.textColor) setTextColor(coverSettings.textColor);
-          if (coverSettings.showDate !== undefined) setShowDate(coverSettings.showDate);
-          if (coverSettings.pageColor) setPageColor(coverSettings.pageColor);
-          if (coverSettings.coverLayout) setCoverLayout(coverSettings.coverLayout);
-          if (coverSettings.spineTitle) setSpineTitle(coverSettings.spineTitle);
-          if (coverSettings.showMonthTag !== undefined) setShowMonthTag(coverSettings.showMonthTag);
-        } catch (err) {
-          console.warn("[Editor] invalid description JSON", err);
-        }
-      }
-
-      // now fetch photos
-      const photosRes = await fetch(`${API_BASE}/api/albums/${albumId}/photos/`, {
-        method: "GET",
-        headers: { "Content-Type": "application/json", ...authHeader() },
-      });
-      console.log("[Editor] photosRes status:", photosRes.status);
-      const photosJson = await photosRes.json().catch(() => []);
-      const sorted = (photosJson || []).sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0));
-      setPhotos(sorted);
-    } catch (err: any) {
-      console.error("[Editor] Error loading album:", err);
-      toast({ title: "Error loading album", description: err.message || "Please try again later.", variant: "destructive" });
-      navigate("/");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  
-
-  // PATCH update album metadata
   const updateAlbum = async (updates: Partial<AlbumType>) => {
     if (!album) return;
     setSaving(true);
@@ -314,7 +259,10 @@ export const Editor = () => {
 
       const updated = await res.json();
       setAlbum((prev) => (prev ? { ...prev, ...updated } : updated));
-      toast({ title: "Album updated", description: "Your changes have been saved." });
+      toast({
+        title: "Album updated",
+        description: "Your changes have been saved.",
+      });
     } catch (err: any) {
       console.error("Error updating album:", err);
       toast({
@@ -327,18 +275,444 @@ export const Editor = () => {
     }
   };
 
-  function debounce(fn: (...args: any[]) => void, delay: number) {
-  let timer: any;
-  return (...args: any[]) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => fn(...args), delay);
+  async function renderLayoutPreviewExactlyLikePageEditor(
+    layout: any,
+    pageIndex: number,
+    albumBg?: string
+  ) {
+    const size = 600;
+
+    const canvasEl = document.createElement("canvas");
+    canvasEl.width = size;
+    canvasEl.height = size;
+
+    const canvas = new FabricCanvas(canvasEl, {
+      width: size,
+      height: size,
+      backgroundColor: layout.backgroundColor || albumBg || "#FFFFFF",
+    });
+
+    const slots = getSlots(layout.template);
+
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i];
+      const item = layout.items[i];
+      if (!item) continue;
+
+      const src = resolveItemImageUrl(item, photos, pageIndex);
+      if (!src) continue;
+
+      const img = new window.Image();
+      img.crossOrigin = "anonymous";
+      img.src = src;
+
+      await new Promise((res, rej) => {
+        img.onload = res;
+        img.onerror = rej;
+      });
+
+      const slotX = size * slot.x;
+      const slotY = size * slot.y;
+      const slotW = size * slot.w;
+      const slotH = size * slot.h;
+
+      const baseScale = Math.max(slotW / img.width, slotH / img.height);
+
+      const zoom = typeof item.zoom === "number" ? item.zoom : 1;
+
+      const offsetX = typeof item.offsetX === "number" ? item.offsetX : 0;
+      const offsetY = typeof item.offsetY === "number" ? item.offsetY : 0;
+
+      const finalScale = baseScale * zoom;
+
+      const fabricImg = new FabricImage(img, {
+        left: slotX + slotW / 2,
+        top: slotY + slotH / 2,
+        originX: "center",
+        originY: "center",
+        scaleX: finalScale,
+        scaleY: finalScale,
+        selectable: false,
+        evented: false,
+      });
+
+      // ===============================
+      // CSS FILTER APPROXIMATION
+      // ===============================
+      if (item.filter) {
+        const adjustments = resolveAdjustments(
+          item.filter.preset,
+          item.filter.adjustments ?? DEFAULT_ADJUSTMENTS
+        );
+
+        const cssFilter = buildCssFilter(adjustments);
+
+        // 🔥 Override Fabric render
+        const originalRender = fabricImg._render;
+
+        fabricImg._render = function (ctx) {
+          ctx.save();
+          ctx.filter = cssFilter;
+          originalRender.call(this, ctx);
+          ctx.restore();
+        };
+      }
+
+
+      // ✅ EXACT translate(%)
+      // CSS-equivalent transform math
+      // translate(%) happens BEFORE scale and % is relative to element size
+
+      const renderedWidth = img.width * finalScale;
+      const renderedHeight = img.height * finalScale;
+
+      const translateX = (offsetX / 100) * renderedWidth;
+      const translateY = (offsetY / 100) * renderedHeight;
+
+      fabricImg.set({
+        left: slotX + slotW / 2 + translateX,
+        top: slotY + slotH / 2 + translateY,
+      });
+
+      // ✅ EXACT clipping
+      fabricImg.clipPath = new Rect({
+        left: slotX,
+        top: slotY,
+        width: slotW,
+        height: slotH,
+        absolutePositioned: true,
+      });
+      if (item.filter) {
+        const adjustments = resolveAdjustments(
+          item.filter.preset,
+          item.filter.adjustments ?? DEFAULT_ADJUSTMENTS
+        );
+
+        const cssFilter = buildCssFilter(adjustments);
+
+        fabricImg.on("added", () => {
+          const ctx = canvas.getContext();
+          if (ctx) ctx.filter = cssFilter;
+        });
+      }
+
+      canvas.add(fabricImg);
+    }
+
+    // ===============================
+    // CAPTION (MATCH PAGE EDITOR)
+    // ===============================
+    if (layout.caption) {
+      const caption = getCaptionStyles(layout.caption);
+
+      const paddingX = 10;
+      const paddingY = 6;
+
+      const tempText = new Text(caption.text, {
+        fontSize: caption.fontSize,
+        fontFamily: caption.fontFamily,
+      });
+
+
+      const textWidth = tempText.getScaledWidth();
+
+      const bgWidth = Math.min(size * 0.9, textWidth + paddingX * 2);
+      const bgHeight = caption.fontSize + paddingY * 2;
+
+      const y =
+        caption.position === "top" ? bgHeight / 2 + 8 : size - bgHeight / 2 - 8;
+
+      const hex = caption.backgroundColor.replace("#", "");
+      const [r, g, b] = hex.match(/.{2}/g)!.map((h) => parseInt(h, 16));
+
+      const radius =
+        caption.borderRadius >= 999 ? bgHeight / 2 : caption.borderRadius;
+
+      const bg = new Rect({
+        left: size / 2,
+        top: y,
+        width: bgWidth,
+        height: bgHeight,
+        originX: "center",
+        originY: "center",
+        rx: radius,
+        ry: radius,
+        fill: `rgba(${r}, ${g}, ${b}, ${caption.backgroundOpacity})`,
+        selectable: false,
+        evented: false,
+      });
+
+      const text = new Text(caption.text, {
+        left: size / 2,
+        top: y,
+        originX: "center",
+        originY: "center",
+        fill: caption.color,
+        fontSize: caption.fontSize,
+        fontFamily: caption.fontFamily,
+        textAlign: "center",
+      });
+
+
+      canvas.add(bg);
+      canvas.add(text);
+    }
+
+    canvas.on("after:render", () => {
+      const ctx = canvas.getContext();
+      if (ctx) ctx.filter = "none";
+    });
+
+    canvas.renderAll();
+
+    let out: string;
+
+    try {
+      out = canvas.toDataURL({ format: "png", multiplier: 2 });
+      console.log("✅ Rendered OK:", out.slice(0, 50));
+    } catch (e) {
+      console.error("❌ TAINTED CANVAS:", e);
+      throw e; // VERY IMPORTANT
+    }
+
+    canvas.dispose();
+    return out;
+  }
+
+  const updateAlbumDebounced = debounce(updateAlbum, 500);
+
+  // Ensure pages exist on backend: 1 page per photo + last branding page
+  const loadAlbumPages = async (
+    albumIdNum: number | string,
+    sortedPhotos: PhotoType[]
+  ) => {
+    try {
+      const res = await fetch(`${API_BASE}/api/albums/${albumIdNum}/pages/`, {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          ...authHeader(),
+        },
+      });
+
+      let pagesJson: AlbumPageType[] = [];
+      if (res.ok) {
+        pagesJson = (await res.json().catch(() => [])) || [];
+      }
+
+      let pages = (Array.isArray(pagesJson) ? pagesJson : []).slice();
+
+      // Pages are authoritative — just sort them
+      pages = pages
+        .filter((p) => typeof p.page_number === "number")
+        .sort((a, b) => (a.page_number ?? 0) - (b.page_number ?? 0));
+
+      setAlbumPages(pages);
+
+
+      setAlbumPages(pages);
+    } catch (err) {
+      console.error("Error loading pages:", err);
+      setAlbumPages([]);
+    }
   };
-}
 
-const updateAlbumDebounced = debounce(updateAlbum, 500);
+  // GET album + photos + pages
+  const loadAlbumData = async () => {
+    setLoading(true);
+    try {
+      if (!albumId) {
+        navigate("/upload");
+        return;
+      }
 
+      // Album
+      const albumRes = await fetch(`${API_BASE}/api/albums/${albumId}/`, {
+        method: "GET",
+        headers: { "Content-Type": "application/json", ...authHeader() },
+      });
 
-  // POST reorder — send new order as array of photo ids
+      if (!albumRes.ok) {
+        if (albumRes.status === 401 || albumRes.status === 403) {
+          toast({
+            title: "Access denied",
+            description: "Please sign in to edit this album.",
+            variant: "destructive",
+          });
+          navigate("/auth");
+          return;
+        }
+        if (albumRes.status === 404) {
+          toast({
+            title: "Album not found",
+            description: "The album doesn't exist (404).",
+            variant: "destructive",
+          });
+          navigate("/");
+          return;
+        }
+        throw new Error(`Failed to fetch album (${albumRes.status})`);
+      }
+
+      const albumJson: any = await albumRes.json();
+      setAlbum(albumJson);
+
+      // parse description cover settings
+      if (albumJson?.description) {
+        try {
+          const coverSettings = JSON.parse(albumJson.description);
+          if (coverSettings.font) setSelectedFont(coverSettings.font);
+          if (coverSettings.color) setSelectedColor(coverSettings.color);
+          if (coverSettings.date) setAlbumDate(coverSettings.date);
+          if (coverSettings.textColor) setTextColor(coverSettings.textColor);
+          if (coverSettings.showDate !== undefined)
+            setShowDate(coverSettings.showDate);
+          if (coverSettings.pageColor) setPageColor(coverSettings.pageColor);
+          if (coverSettings.coverLayout)
+            setCoverLayout(coverSettings.coverLayout);
+          if (coverSettings.spineTitle) setSpineTitle(coverSettings.spineTitle);
+          if (coverSettings.showMonthTag !== undefined)
+            setShowMonthTag(coverSettings.showMonthTag);
+        } catch (err) {
+          console.warn("[Editor] invalid description JSON", err);
+        }
+      }
+
+      // Photos
+      const photosRes = await fetch(
+        `${API_BASE}/api/albums/${albumId}/photos/`,
+        {
+          method: "GET",
+          headers: { "Content-Type": "application/json", ...authHeader() },
+        }
+      );
+      const photosJson = await photosRes.json().catch(() => []);
+      const sortedPhotos: PhotoType[] = (photosJson || []).sort(
+        (a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0)
+      );
+      setPhotos(sortedPhotos);
+
+      // Album pages (1 page per photo + 1 branding)
+      await loadAlbumPages(albumJson.id, sortedPhotos);
+    } catch (err: any) {
+      console.error("[Editor] Error loading album:", err);
+      toast({
+        title: "Error loading album",
+        description: err.message || "Please try again later.",
+        variant: "destructive",
+      });
+      navigate("/");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Load album when albumId changes
+  useEffect(() => {
+    if (!albumId) {
+      navigate("/upload");
+      return;
+    }
+    loadAlbumData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [albumId]);
+
+  // 🔥 REFRESH PAGES WHEN COMING BACK FROM PAGE EDITOR
+  useEffect(() => {
+    if (!album || !photos.length) return;
+
+    loadAlbumPages(album.id, photos);
+  }, [location.key]);
+
+  const resolveItemImageUrl = (
+    item: any,
+    photos: PhotoType[],
+    pageIndex?: number
+  ) => {
+    if (item?.imageUrl) {
+      return normalizeImageUrl(item.imageUrl);
+    }
+
+    if (item?.photoId) {
+      const photo = photos.find((p) => Number(p.id) === Number(item.photoId));
+      if (photo?.image_url) {
+        return normalizeImageUrl(photo.image_url);
+      }
+    }
+
+    // 🔥 CRITICAL FALLBACK
+    if (typeof pageIndex === "number") {
+      const photo = photos[pageIndex];
+      if (photo?.image_url) {
+        return normalizeImageUrl(photo.image_url);
+      }
+    }
+
+    return null;
+  };
+
+  useEffect(() => {
+    if (!albumPages.length) return;
+    if (!photos.length) return; // 🔥 CRITICAL FIX
+
+    let cancelled = false;
+
+    const renderLayoutPreviews = async () => {
+      const previews: Record<number, string> = {};
+
+      for (const page of albumPages) {
+        if (!page.layout || !page.layout.items?.length) return;
+
+        let layout;
+        try {
+          const parsed =
+            typeof page.layout === "string"
+              ? JSON.parse(page.layout)
+              : page.layout;
+
+          layout = normalizeLayout(parsed);
+        } catch {
+          continue;
+        }
+
+        if (
+          !layout ||
+          !Array.isArray(layout.items) ||
+          layout.items.length === 0
+        ) {
+          console.warn(
+            "Skipping page, invalid layout",
+            page.page_number,
+            layout
+          );
+          continue;
+        }
+
+        try {
+          const img = await renderLayoutPreviewExactlyLikePageEditor(
+            layout,
+            page.page_number,
+            album?.page_background_color
+          );
+          previews[page.page_number] = img;
+        } catch (err) {
+          console.warn("Preview render failed for page", page.page_number, err);
+        }
+      }
+
+      if (!cancelled) {
+        setRenderedThumbnails(previews);
+      }
+    };
+
+    renderLayoutPreviews();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [albumPages, photos]); // 🔥 ADD photos HERE
+
+  // POST reorder photos
   const reorderPhotosOnServer = async (orderedPhotoIds: number[]) => {
     if (!album) return;
     try {
@@ -351,24 +725,83 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
         body: JSON.stringify({ order: orderedPhotoIds }),
       });
       if (!res.ok) throw new Error(`Reorder failed (${res.status})`);
-      // server might return updated photo list; if so, update
       const json = await res.json().catch(() => null);
       if (Array.isArray(json)) {
-        setPhotos(json.sort((a: PhotoType, b: PhotoType) => (a.sort_order ?? 0) - (b.sort_order ?? 0)));
+        setPhotos(
+          json.sort(
+            (a: PhotoType, b: PhotoType) =>
+              (a.sort_order ?? 0) - (b.sort_order ?? 0)
+          )
+        );
       }
-      toast({ title: "Pages Reordered", description: "Order updated successfully." });
+      toast({
+        title: "Pages Reordered",
+        description: "Order updated successfully.",
+      });
     } catch (err: any) {
       console.error("Reorder error:", err);
-      toast({ title: "Reorder Failed", description: err.message || "Please try again.", variant: "destructive" });
-      // fallback: reload from server
+      toast({
+        title: "Reorder Failed",
+        description: err.message || "Please try again.",
+        variant: "destructive",
+      });
       await loadAlbumData();
     }
   };
 
-  // POST upload photo (file) to backend. Accepts FormData with album_id + image file
+  const reorderPagesOnServer = async (pageIds: number[]) => {
+    if (!album) return;
+
+    const res = await fetch(`${API_BASE}/api/albums/${album.id}/reorder/`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...authHeader(),
+      },
+      body: JSON.stringify({ order: pageIds }),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Reorder failed (${res.status})`);
+    }
+  };
+
+
+  // Reorder in UI + server
+  const reorderPages = async (fromIndex: number, toIndex: number) => {
+    try {
+      // work on pages, NOT photos
+      const reorderedPages = [...albumPages];
+
+      const [moved] = reorderedPages.splice(fromIndex, 1);
+      reorderedPages.splice(toIndex, 0, moved);
+
+      // update UI immediately
+      setAlbumPages(
+        reorderedPages.map((p, idx) => ({
+          ...p,
+          page_number: idx,
+        }))
+      );
+
+      // send page IDs to backend
+      const pageIdOrder = reorderedPages.map((p) => p.id);
+      await reorderPagesOnServer(pageIdOrder);
+    } catch (err) {
+      console.error("Error in reorderPages:", err);
+      await loadAlbumData();
+    }
+  };
+
+
+  // Upload photo file → adds page too because pages auto = photos + 1
   const uploadPhotoFile = async (file: File) => {
     if (!album) {
-      toast({ title: "No album", description: "Create or open an album first.", variant: "destructive" });
+      toast({
+        title: "No album",
+        description: "Create or open an album first.",
+        variant: "destructive",
+      });
       return null;
     }
     try {
@@ -379,7 +812,7 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
       const res = await fetch(`${API_BASE}/api/upload-photo/`, {
         method: "POST",
         headers: {
-          ...authHeader(), // don't set content-type for multipart
+          ...authHeader(),
         },
         body: fd,
       });
@@ -390,53 +823,22 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
       }
 
       const json = await res.json();
-      setPhotos((prev) => [...prev, json]);
-      // backend should return created photo object
+      // We reload from server afterwards to sync pages+photos
       return json;
     } catch (err: any) {
       console.error("Upload error:", err);
-      toast({ title: "Upload failed", description: err.message || "Please try again.", variant: "destructive" });
-      return null;
-    }
-  };
-
-  // POST add image by URL or object (for PhotoGallery selection)
-  const addPhotoByUrl = async (imageUrl: string) => {
-    if (!album) return null;
-    try {
-      const fd = new FormData();
-      fd.append("album_id", String(album.id));
-      fd.append("image_url", imageUrl); // ✅ this matches backend key
-
-      const res = await fetch(`${API_BASE}/api/upload-photo/`, {
-        method: "POST",
-        headers: {
-          ...authHeader(),
-        },
-        body: fd,
-      });
-
-      if (!res.ok) {
-        const txt = await res.text();
-        throw new Error(`Add photo failed (${res.status}) ${txt}`);
-      }
-
-      const json = await res.json();
-      setPhotos((prev) => [...prev, json]);
-      return json;
-    } catch (err: any) {
-      console.error("Add by url error:", err);
       toast({
-        title: "Add photo failed",
-        description: err.message || "Try again.",
+        title: "Upload failed",
+        description: err.message || "Please try again.",
         variant: "destructive",
       });
       return null;
     }
   };
 
+  // Add photo by URL (from gallery)
 
-  // DELETE photo
+
   const deletePhoto = async (photoId: number) => {
     try {
       const res = await fetch(`${API_BASE}/api/photos/${photoId}/delete/`, {
@@ -444,76 +846,97 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
         headers: { ...authHeader() },
       });
       if (!res.ok) throw new Error(`Delete failed (${res.status})`);
-      // remove locally
-      setPhotos((prev) => prev.filter((p) => p.id !== photoId));
-      toast({ title: "Photo removed", description: "Photo deleted successfully." });
+      toast({
+        title: "Photo removed",
+        description: "Photo deleted successfully.",
+      });
+      await loadAlbumData();
     } catch (err: any) {
       console.error("Delete photo error:", err);
-      toast({ title: "Delete failed", description: err.message || "Please try again.", variant: "destructive" });
-    }
-  };
-
-  // Download PDF (optional endpoint)
-  const handleDownloadPdf = async () => {
-    if (!albumId) return;
-    setGeneratingPdf(true);
-    try {
-      // If backend returns PDF binary at this route:
-      const res = await fetch(`${API_BASE}/api/albums/${albumId}/download/`, {
-        method: "GET",
-        headers: {
-          ...authHeader(),
-        },
+      toast({
+        title: "Delete failed",
+        description: err.message || "Please try again.",
+        variant: "destructive",
       });
-      if (!res.ok) throw new Error(`PDF generation failed (${res.status})`);
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${album?.title || "album"}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-      toast({ title: "PDF Downloaded", description: "Your album PDF has been downloaded." });
-    } catch (err: any) {
-      console.error("PDF error:", err);
-      toast({ title: "PDF Failed", description: err.message || "Try again later.", variant: "destructive" });
-    } finally {
-      setGeneratingPdf(false);
     }
   };
 
-  // ---------- Editor UI helpers (reorder, drag, add) ----------
+  const deletePage = async (pageId: number) => {
+    if (!album) return;
+
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/pages/${pageId}/delete/`,
+        {
+          method: "DELETE",
+          headers: { ...authHeader() },
+        }
+      );
+
+      if (!res.ok) {
+        throw new Error(`Delete page failed (${res.status})`);
+      }
+
+      toast({
+        title: "Page deleted",
+        description: "The page was removed successfully.",
+      });
+
+      await loadAlbumData();
+    } catch (err: any) {
+      console.error("Delete page error:", err);
+      toast({
+        title: "Delete failed",
+        description: err.message || "Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+
+  const getPageLayout = (page: AlbumPageType) => {
+    const layout = page.layout;
+    if (!layout) return null;
+    if (!layout.template || !Array.isArray(layout.items)) return null;
+    return layout;
+  };
+
 
   const handlePhotoSelect = async (photo: PhotoType) => {
-    if (!album) return;
-    const added = await addPhotoByUrl(photo.image_url);
-    if (added) await loadAlbumData();
+    await fetch(`${API_BASE}/api/albums/add-existing-photo/`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...authHeader(),
+      },
+      body: JSON.stringify({
+        album_id: album.id,
+        photo_id: photo.id,
+      }),
+    });
+
+    await loadAlbumData();
   };
 
 
-  const reorderPages = async (fromIndex: number, toIndex: number) => {
-    if (!album) return;
-    try {
-      const reordered = [...photos];
-      const [moved] = reordered.splice(fromIndex, 1);
-      reordered.splice(toIndex, 0, moved);
-      // optimistic UI
-      setPhotos(reordered.map((p, idx) => ({ ...p, sort_order: idx })));
-      // build id order
-      const idOrder = reordered.map((p) => Number(p.id));
-      await reorderPhotosOnServer(idOrder);
-    } catch (err) {
-      console.error("Error in reorderPages:", err);
-      await loadAlbumData();
+  const handleUploadFiles = async (files: FileList | null) => {
+    if (!files || !album) return;
+    const fileArray = Array.from(files);
+    for (const file of fileArray) {
+      await uploadPhotoFile(file);
     }
+    await loadAlbumData();
   };
 
-  // Drag & long-press handlers
-  const handleLongPressStart = (pageIndex: number, e: React.TouchEvent | React.MouseEvent) => {
-    const pages = createIndividualPages(photos);
-    if (pageIndex === pages.length - 1) return;
+  // Drag & long-press handlers (pages still map 1:1 to photo index; last page = branding)
+  const handleLongPressStart = (
+    pageIndex: number,
+    e: React.TouchEvent | React.MouseEvent
+  ) => {
+    const totalPages = visualPages.length;
+
+    const isLastPage = pageIndex === totalPages - 1;
+    if (isLastPage) return;
 
     const target = e.currentTarget as HTMLElement | null;
     longPressTimer.current = window.setTimeout(() => {
@@ -523,17 +946,23 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
       if (target && !("touches" in e)) {
         try {
           target.setAttribute("draggable", "true");
-          const dragEvent = new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() });
+          const dragEvent = new DragEvent("dragstart", {
+            bubbles: true,
+            cancelable: true,
+            dataTransfer: new DataTransfer(),
+          });
           target.dispatchEvent(dragEvent);
         } catch (err) {
           console.warn("DragStart simulation failed:", err);
         }
       }
 
-      toast({ title: "Drag to Reorder", description: "Move the page to your desired position" });
+      toast({
+        title: "Drag to Reorder",
+        description: "Move the page to your desired position",
+      });
     }, 500);
   };
-
 
   const handleLongPressEnd = () => {
     if (longPressTimer.current) {
@@ -543,8 +972,10 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
   };
 
   const handleDragStart = (e: React.DragEvent, pageIndex: number) => {
-    const pages = createIndividualPages(photos);
-    if (pageIndex === pages.length - 1) {
+    const totalPages = visualPages.length;
+
+    const isLastPage = pageIndex === totalPages - 1;
+    if (isLastPage) {
       e.preventDefault();
       return;
     }
@@ -554,8 +985,10 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
 
   const handleDragOver = (e: React.DragEvent, pageIndex: number) => {
     e.preventDefault();
-    const pages = createIndividualPages(photos);
-    if (pageIndex === pages.length - 1) return;
+    const totalPages = visualPages.length;
+
+    const isLastPage = pageIndex === totalPages - 1;
+    if (isLastPage) return;
     setDragOverIndex(pageIndex);
     e.dataTransfer.dropEffect = "move";
   };
@@ -567,8 +1000,11 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
 
   const handleDrop = async (e: React.DragEvent, dropIndex: number) => {
     e.preventDefault();
-    const pages = createIndividualPages(photos);
-    if (draggedIndex === null || draggedIndex === dropIndex || dropIndex === pages.length - 1) {
+    const totalPages = visualPages.length;
+
+    const isLastPage = dropIndex === totalPages - 1;
+
+    if (draggedIndex === null || draggedIndex === dropIndex || isLastPage) {
       setDraggedIndex(null);
       setDragOverIndex(null);
       setIsLongPress(false);
@@ -580,15 +1016,17 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
     setIsLongPress(false);
   };
 
-  const handleTouchMove = (e: React.TouchEvent, pageIndex: number) => {
+  const handleTouchMove = (e: React.TouchEvent, _pageIndex: number) => {
     if (!isLongPress || draggedIndex === null) return;
     const touch = e.touches[0];
     const el = document.elementFromPoint(touch.clientX, touch.clientY);
     const pageCard = el?.closest?.("[data-page-index]");
     if (pageCard) {
       const newIndex = Number(pageCard.getAttribute("data-page-index") || "0");
-      const pages = createIndividualPages(photos);
-      if (newIndex !== pages.length - 1) setDragOverIndex(newIndex);
+      const totalPages = visualPages.length;
+
+      const isLastPage = newIndex === totalPages - 1;
+      if (!isLastPage) setDragOverIndex(newIndex);
     }
   };
 
@@ -607,20 +1045,7 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
     setIsLongPress(false);
   };
 
-  // Add new page by uploading files (from "Add New Page" flow)
-  // We'll open file picker in PhotoGalleryModal or here — expose a handler
-  const handleUploadFiles = async (files: FileList | null) => {
-    if (!files || !album) return;
-    const fileArray = Array.from(files);
-    // upload sequentially to keep load stable; you can parallelize if desired
-    for (const file of fileArray) {
-      await uploadPhotoFile(file);
-    }
-    // reload photos after all uploads
-    await loadAlbumData();
-  };
-
-  // ---------- UI: loading states ----------
+  // ---------- UI: loading ----------
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -645,8 +1070,23 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
     );
   }
 
-  // pages array for rendering
-  const pages = createIndividualPages(photos);
+  // pages: AlbumPage[] (always photos.length + 1 because we ensured that)
+  const sortedPages = albumPages
+    .slice()
+    .sort((a, b) => (a.page_number ?? 0) - (b.page_number ?? 0));
+
+  const visualPages: VisualPage[] = [
+    ...sortedPages.map((p) => ({
+      type: "page" as const,
+      page: p,
+    })),
+    {
+      type: "branding" as const,
+    },
+  ];
+
+
+  const pagesCount = sortedPages.length || photos.length + 1;
   const coverPhoto = photos[0];
   const selectedTextColorData = colorOptions.find((c) => c.value === textColor);
   const currentTextColor = selectedTextColorData?.color || "#FFFFFF";
@@ -665,8 +1105,9 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
               <div className="flex-1">
                 <h1 className="text-xl sm:text-2xl font-bold">{album.title}</h1>
                 <p className="text-xs sm:text-sm text-muted-foreground">
-                  {photos.length} photo{photos.length === 1 ? "" : "s"} • {pages.length} page
-                  {pages.length === 1 ? "" : "s"}
+                  {photos.length} photo{photos.length === 1 ? "" : "s"} •{" "}
+                  {pagesCount} page
+                  {pagesCount === 1 ? "" : "s"}
                 </p>
               </div>
             </div>
@@ -683,10 +1124,6 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
                 <span className="hidden sm:inline">Preview</span>
               </Button>
 
-              <Button variant="outline" size="sm" onClick={handleDownloadPdf} disabled={generatingPdf || photos.length === 0}>
-                <Download className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">{generatingPdf ? "Generating..." : "Download PDF"}</span>
-              </Button>
 
               <Button
                 size="sm"
@@ -707,7 +1144,11 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
         <div className="mb-12">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 sm:mb-6 gap-3 sm:gap-0">
             <h2 className="text-xl sm:text-2xl font-bold">Book Cover</h2>
-            <Button variant="outline" size="sm" onClick={() => setCoverEditorOpen(true)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCoverEditorOpen(true)}
+            >
               <Edit3 className="h-4 w-4 mr-2" />
               Edit Cover
             </Button>
@@ -716,12 +1157,16 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
           <div className="flex justify-center mb-6 sm:mb-8">
             <div className="relative w-full max-w-sm sm:max-w-md">
               <div
-                className="w-full aspect-[4/5] sm:w-96 sm:h-80 rounded-lg shadow-2xl overflow-hidden border-4 border-white"
+                className="w-full aspect-[4/5] sm:w-96 sm:h-80 shadow-2xl overflow-hidden border-4 border-white"
                 style={{
                   background:
                     coverLayout === "cover" || coverLayout === "contain"
                       ? "#FFFFFF"
-                      : `linear-gradient(135deg, ${colorOptions.find((c) => c.value === selectedColor)?.color || "#1E40AF"}, ${colorOptions.find((c) => c.value === selectedColor)?.color || "#1E40AF"}dd)`,
+                      : `linear-gradient(135deg, ${colorOptions.find((c) => c.value === selectedColor)
+                        ?.color || "#1E40AF"
+                      }, ${colorOptions.find((c) => c.value === selectedColor)
+                        ?.color || "#1E40AF"
+                      }dd)`,
                   transform: "perspective(1000px) rotateY(-5deg)",
                 }}
               >
@@ -730,140 +1175,203 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
                     <div className="text-center mb-3 sm:mb-4">
                       <h3
                         className="text-lg sm:text-2xl font-bold mb-2"
-                        style={{ color: currentTextColor, fontFamily: fontOptions.find((f) => f.value === selectedFont)?.family || "serif" }}
+                        style={{
+                          color: currentTextColor,
+                          fontFamily:
+                            fontOptions.find((f) => f.value === selectedFont)
+                              ?.family || "serif",
+                        }}
                       >
                         {album.title}
                       </h3>
                       {showDate && (
-                        <p className="text-xs sm:text-sm opacity-80" style={{ color: currentTextColor }}>
+                        <p
+                          className="text-xs sm:text-sm opacity-80"
+                          style={{ color: currentTextColor }}
+                        >
                           {albumDate}
                         </p>
                       )}
                     </div>
 
-                    {coverPhoto && (() => {
-                      const coverPhotoIndex = photos.findIndex((p) => p.id === coverPhoto.id);
-                      const renderedImage = renderedThumbnails[coverPhotoIndex];
-                      if (renderedImage) {
-                        return (
-                          <div className="flex-1 overflow-hidden shadow-lg relative">
-                            <img src={renderedImage} alt="Cover" className="w-full h-full object-contain" />
-                          </div>
+                    {coverPhoto &&
+                      (() => {
+                        const coverPhotoIndex = photos.findIndex(
+                          (p) => p.id === coverPhoto.id
                         );
-                      } else {
-                        return (
-                          <div className="flex-1 bg-white overflow-hidden shadow-lg">
-                            <img src={coverPhoto.image_url} alt="Cover" className="w-full h-full object-contain" />
-                          </div>
-                        );
-                      }
-                    })()}
+                        const renderedImage =
+                          renderedThumbnails[coverPhotoIndex];
+                        if (renderedImage) {
+                          return (
+                            <div className="flex-1 overflow-hidden  relative">
+                              <img
+                                src={renderedImage}
+                                alt="Cover"
+                                className="w-full h-full object-contain"
+                              />
+                            </div>
+                          );
+                        } else {
+                          return (
+                            <div className="flex-1 bg-white overflow-hidden shadow-lg">
+                              <img
+                                src={coverPhoto.image_url}
+                                alt="Cover"
+                                className="w-full h-full object-contain"
+                              />
+                            </div>
+                          );
+                        }
+                      })()}
                   </div>
                 )}
 
-                {coverLayout === "cover" && coverPhoto && (() => {
-                  const coverPhotoIndex = photos.findIndex((p) => p.id === coverPhoto.id);
-                  const renderedImage = renderedThumbnails[coverPhotoIndex];
-                  return (
-                    <div className="h-full">
-                      <img src={renderedImage || coverPhoto.image_url} alt="Cover" className="w-full h-full object-cover" />
-                    </div>
-                  );
-                })()}
+                {coverLayout === "cover" &&
+                  coverPhoto &&
+                  (() => {
+                    const coverPhotoIndex = photos.findIndex(
+                      (p) => p.id === coverPhoto.id
+                    );
+                    const renderedImage = renderedThumbnails[coverPhotoIndex];
+                    return (
+                      <div className="h-full">
+                        {renderedImage ? (
+                          <img
+                            src={renderedImage}
+                            alt="Cover"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">
+                            Rendering…
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
-                {coverLayout === "contain" && coverPhoto && (() => {
-                  const coverPhotoIndex = photos.findIndex((p) => p.id === coverPhoto.id);
-                  const renderedImage = renderedThumbnails[coverPhotoIndex];
-                  return (
-                    <div className="h-full bg-white p-6">
-                      <img src={renderedImage || coverPhoto.image_url} alt="Cover" className="w-full h-full object-contain" />
-                    </div>
-                  );
-                })()}
+                {coverLayout === "contain" &&
+                  coverPhoto &&
+                  (() => {
+                    const coverPhotoIndex = photos.findIndex(
+                      (p) => p.id === coverPhoto.id
+                    );
+                    const renderedImage = renderedThumbnails[coverPhotoIndex];
+                    return (
+                      <div className="h-full bg-white p-6">
+                        <img
+                          src={renderedImage}
+                          alt="Cover"
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    );
+                  })()}
               </div>
             </div>
           </div>
 
           {/* Cover layout controls */}
           <div className="mb-6">
-            <Label className="text-sm font-medium mb-3 block">Cover Layout</Label>
+            <Label className="text-sm font-medium mb-3 block">
+              Cover Layout
+            </Label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
               <button
-                onClick={async () => {
+                onClick={() => {
                   setCoverLayout("classic");
-                    updateAlbumDebounced({
+                  updateAlbumDebounced({
                     description: JSON.stringify({
                       font: selectedFont,
                       color: selectedColor,
                       date: albumDate,
-                      spineTitle:{ spineTitle },
-                      showMonthTag:{ showMonthTag },
+                      spineTitle,
+                      showMonthTag,
                       textColor,
                       showDate,
                       coverLayout: "classic",
                     }),
                   });
                 }}
-                className={`border-2 rounded-lg overflow-hidden transition-all ${coverLayout === "classic" ? "border-primary bg-primary/5" : "border-border hover:border-border/60"}`}
+                className={`border-2 overflow-hidden transition-all ${coverLayout === "classic"
+                  ? "border-primary bg-primary/5"
+                  : "border-border hover:border-border/60"
+                  }`}
               >
                 <div className="h-28 sm:h-32 bg-muted/50 flex items-center justify-center p-4">
                   <div className="w-full h-full flex flex-col gap-2">
                     <div className="h-8 bg-primary/80 rounded flex items-center justify-center">
-                      <span className="text-[10px] font-semibold text-primary-foreground">Title</span>
+                      <span className="text-[10px] font-semibold text-primary-foreground">
+                        Title
+                      </span>
                     </div>
                     <div className="flex-1 bg-background border-2 border-dashed border-border rounded"></div>
                   </div>
                 </div>
                 <div className="p-2.5 sm:p-3 bg-background">
-                  <div className="text-xs sm:text-sm font-semibold mb-0.5">Title on Top</div>
-                  <div className="text-[10px] sm:text-xs text-muted-foreground">Title at top, image below</div>
+                  <div className="text-xs sm:text-sm font-semibold mb-0.5">
+                    Title on Top
+                  </div>
+                  <div className="text-[10px] sm:text-xs text-muted-foreground">
+                    Title at top, image below
+                  </div>
                 </div>
               </button>
 
               <button
-                onClick={async () => {
+                onClick={() => {
                   setCoverLayout("cover");
                   updateAlbumDebounced({
                     description: JSON.stringify({
                       font: selectedFont,
                       color: selectedColor,
                       date: albumDate,
-                      spineTitle: "ClickBook",
-                      showMonthTag: false,
+                      spineTitle,
+                      showMonthTag,
                       textColor,
                       showDate,
                       coverLayout: "cover",
                     }),
                   });
                 }}
-                className={`border-2 rounded-lg overflow-hidden transition-all ${coverLayout === "cover" ? "border-primary bg-primary/5" : "border-border hover:border-border/60"}`}
+                className={`border-2 overflow-hidden transition-all ${coverLayout === "cover"
+                  ? "border-primary bg-primary/5"
+                  : "border-border hover:border-border/60"
+                  }`}
               >
                 <div className="h-28 sm:h-32 bg-gradient-to-br from-primary/60 to-primary/40 flex items-center justify-center">
-                  <Image className="w-8 h-8 sm:w-10 sm:h-10 text-primary-foreground/80" />
+                  <ImageIcon className="w-8 h-8 sm:w-10 sm:h-10 text-primary-foreground/80" />
                 </div>
                 <div className="p-2.5 sm:p-3 bg-background">
-                  <div className="text-xs sm:text-sm font-semibold mb-0.5">Cover</div>
-                  <div className="text-[10px] sm:text-xs text-muted-foreground">Full cover image</div>
+                  <div className="text-xs sm:text-sm font-semibold mb-0.5">
+                    Cover
+                  </div>
+                  <div className="text-[10px] sm:text-xs text-muted-foreground">
+                    Full cover image
+                  </div>
                 </div>
               </button>
 
               <button
-                onClick={async () => {
+                onClick={() => {
                   setCoverLayout("contain");
                   updateAlbumDebounced({
                     description: JSON.stringify({
                       font: selectedFont,
                       color: selectedColor,
                       date: albumDate,
-                      spineTitle: "ClickBook",
-                      showMonthTag: false,
+                      spineTitle,
+                      showMonthTag,
                       textColor,
                       showDate,
                       coverLayout: "contain",
                     }),
                   });
                 }}
-                className={`border-2 rounded-lg overflow-hidden transition-all ${coverLayout === "contain" ? "border-primary bg-primary/5" : "border-border hover:border-border/60"}`}
+                className={`border-2 overflow-hidden transition-all ${coverLayout === "contain"
+                  ? "border-primary bg-primary/5"
+                  : "border-border hover:border-border/60"
+                  }`}
               >
                 <div className="h-28 sm:h-32 bg-muted/50 flex items-center justify-center p-6">
                   <div className="w-full h-full border-2 border-border rounded bg-background flex items-center justify-center">
@@ -871,8 +1379,12 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
                   </div>
                 </div>
                 <div className="p-2.5 sm:p-3 bg-background">
-                  <div className="text-xs sm:text-sm font-semibold mb-0.5">Contain</div>
-                  <div className="text-[10px] sm:text-xs text-muted-foreground">Image contained, no title</div>
+                  <div className="text-xs sm:text-sm font-semibold mb-0.5">
+                    Contain
+                  </div>
+                  <div className="text-[10px] sm:text-xs text-muted-foreground">
+                    Image contained, no title
+                  </div>
                 </div>
               </button>
             </div>
@@ -882,10 +1394,18 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
             <Card>
               <CardContent className="p-3 sm:p-4">
-                <Label className="text-sm font-medium mb-3 block">Book Title ({(album.title || "").length}/30)</Label>
+                <Label className="text-sm font-medium mb-3 block">
+                  Book Title ({(album.title || "").length}/30)
+                </Label>
                 <Input
                   value={album.title || ""}
-                  onChange={(e) => setAlbum((prev) => (prev ? { ...prev, title: e.target.value.slice(0, 30) } : { ...prev, title: e.target.value.slice(0, 30) }))}
+                  onChange={(e) =>
+                    setAlbum((prev) =>
+                      prev
+                        ? { ...prev, title: e.target.value.slice(0, 30) }
+                        : { ...prev, title: e.target.value.slice(0, 30) }
+                    )
+                  }
                   onBlur={() => updateAlbum({ title: album.title })}
                   className="w-full"
                 />
@@ -894,16 +1414,31 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
 
             <Card>
               <CardContent className="p-3 sm:p-4">
-                <Label className="text-sm font-medium mb-3 block">Font Style</Label>
+                <Label className="text-sm font-medium mb-3 block">
+                  Font Style
+                </Label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto">
                   {fontOptions.map((font) => (
                     <Button
                       key={font.value}
-                      variant={selectedFont === font.value ? "default" : "outline"}
+                      variant={
+                        selectedFont === font.value ? "default" : "outline"
+                      }
                       size="sm"
-                      onClick={async () => {
+                      onClick={() => {
                         setSelectedFont(font.value);
-                        updateAlbumDebounced({ description: JSON.stringify({ font: font.value, color: selectedColor, date: albumDate, spineTitle: "ClickBook", showMonthTag: false, textColor, showDate, coverLayout }) });
+                        updateAlbumDebounced({
+                          description: JSON.stringify({
+                            font: font.value,
+                            color: selectedColor,
+                            date: albumDate,
+                            spineTitle,
+                            showMonthTag,
+                            textColor,
+                            showDate,
+                            coverLayout,
+                          }),
+                        });
                       }}
                       className="text-xs h-auto py-2"
                       style={{ fontFamily: font.family }}
@@ -927,10 +1462,21 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
                       type="checkbox"
                       id="showDateMain"
                       checked={showDate}
-                      onChange={async (e) => {
+                      onChange={(e) => {
                         const newShow = e.target.checked;
                         setShowDate(newShow);
-                        updateAlbumDebounced({ description: JSON.stringify({ font: selectedFont, color: selectedColor, date: albumDate, spineTitle: "ClickBook", showMonthTag: false, textColor, showDate: newShow, coverLayout }) });
+                        updateAlbumDebounced({
+                          description: JSON.stringify({
+                            font: selectedFont,
+                            color: selectedColor,
+                            date: albumDate,
+                            spineTitle,
+                            showMonthTag,
+                            textColor,
+                            showDate: newShow,
+                            coverLayout,
+                          }),
+                        });
                       }}
                       className="rounded"
                     />
@@ -943,8 +1489,19 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
                       type="date"
                       value={albumDate}
                       onChange={(e) => setAlbumDate(e.target.value)}
-                      onBlur={async () => {
-                       updateAlbumDebounced({ description: JSON.stringify({ font: selectedFont, color: selectedColor, date: albumDate, spineTitle: "ClickBook", showMonthTag: false, textColor, showDate, coverLayout }) });
+                      onBlur={() => {
+                        updateAlbumDebounced({
+                          description: JSON.stringify({
+                            font: selectedFont,
+                            color: selectedColor,
+                            date: albumDate,
+                            spineTitle,
+                            showMonthTag,
+                            textColor,
+                            showDate,
+                            coverLayout,
+                          }),
+                        });
                       }}
                       className="w-full"
                     />
@@ -965,11 +1522,25 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
                 {colorOptions.map((color) => (
                   <button
                     key={color.value}
-                    onClick={async () => {
+                    onClick={() => {
                       setSelectedColor(color.value);
-                      updateAlbumDebounced({ description: JSON.stringify({ font: selectedFont, color: color.value, date: albumDate, spineTitle: "ClickBook", showMonthTag: false, textColor, showDate }) });
+                      updateAlbumDebounced({
+                        description: JSON.stringify({
+                          font: selectedFont,
+                          color: color.value,
+                          date: albumDate,
+                          spineTitle,
+                          showMonthTag,
+                          textColor,
+                          showDate,
+                          coverLayout,
+                        }),
+                      });
                     }}
-                    className={`w-12 h-12 rounded-full border-4 transition-all ${selectedColor === color.value ? "border-gray-800 scale-110" : "border-gray-300"}`}
+                    className={`w-12 h-12 rounded-full border-4 transition-all ${selectedColor === color.value
+                      ? "border-gray-800 scale-110"
+                      : "border-gray-300"
+                      }`}
                     style={{ backgroundColor: color.color }}
                     title={color.label}
                   />
@@ -984,31 +1555,78 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
           <div className="flex items-start justify-between mb-6">
             <div>
               <h2 className="text-2xl font-bold mb-2">Pages</h2>
-              <p className="text-sm text-muted-foreground">Long press any page to drag and reorder</p>
+              <p className="text-sm text-muted-foreground">
+                Long press any page to drag and reorder
+              </p>
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setAddPageModalOpen(true)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setAddPageModalOpen(true)}
+              >
                 <Plus className="h-4 w-4 mr-2" />
                 Add Photos
               </Button>
             </div>
           </div>
 
-          {pages.length === 0 ? (
+          {sortedPages.length === 0 ? (
             <div className="text-center py-12">
-              <p className="text-muted-foreground mb-4">No pages yet. Upload some photos to get started.</p>
+              <p className="text-muted-foreground mb-4">
+                No pages yet. Upload some photos to get started.
+              </p>
               <Button onClick={() => navigate("/upload")}>Upload Photos</Button>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {pages.map((pagePhotos, pageIndex) => {
-                const isLastPage = pageIndex === pages.length - 1;
+              {visualPages.map((item, idx) => {
+                if (item.type === "branding") {
+                  return (
+                    <Card key="branding" className="cursor-default">
+                      <CardContent className="p-4">
+                        <div className="aspect-square flex items-center justify-center rounded-lg bg-gradient-to-br from-blue-700 to-blue-500 shadow-xl">
+                          <div className="text-center">
+                            <h1 className="text-white text-3xl font-serif mb-2">
+                              ClickBook
+                            </h1>
+                            <p className="text-white/80 text-sm">
+                              Creating memories that last forever
+                            </p>
+                          </div>
+                        </div>
+                        <p className="text-center text-sm mt-3 text-muted-foreground">
+                          Branding Page
+                        </p>
+                      </CardContent>
+                    </Card>
+                  );
+                }
+                const page = item.page;
+                const pageIndex = page.page_number;
+
                 const isDragging = draggedIndex === pageIndex;
                 const isDragOver = dragOverIndex === pageIndex;
+                const isLastPage = false;
+
+
+
+
+
+
+                let layout: AlbumPageType["layout"] | null = null;
+
+                if (
+                  page.layout &&
+                  Array.isArray(page.layout.items) &&
+                  page.layout.items.length > 0
+                ) {
+                  layout = page.layout;
+                }
 
                 return (
                   <Card
-                    key={pageIndex}
+                    key={page.id ?? pageIndex}
                     data-page-index={pageIndex}
                     draggable={!isLastPage}
                     onDragStart={(e) => {
@@ -1021,47 +1639,74 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
                     onDragOver={(e) => handleDragOver(e, pageIndex)}
                     onDragLeave={handleDragLeave}
                     onDrop={(e) => handleDrop(e, pageIndex)}
-                    onMouseDown={(e) => !isLastPage && handleLongPressStart(pageIndex, e)}
+                    onMouseDown={(e) =>
+                      !isLastPage && handleLongPressStart(pageIndex, e)
+                    }
                     onMouseUp={handleLongPressEnd}
                     onMouseLeave={handleLongPressEnd}
-                    onTouchStart={(e) => !isLastPage && handleLongPressStart(pageIndex, e)}
+                    onTouchStart={(e) =>
+                      !isLastPage && handleLongPressStart(pageIndex, e)
+                    }
                     onTouchMove={(e) => handleTouchMove(e, pageIndex)}
                     onTouchEnd={handleTouchEnd}
-                    className={`cursor-pointer hover:shadow-lg transition-all ${isDragging ? "opacity-50 scale-95" : ""} ${isDragOver && !isLastPage ? "ring-2 ring-primary scale-105" : ""} ${isLastPage ? "" : "select-none"}`}
+                    className={`cursor-pointer hover:shadow-lg transition-all ${isDragging ? "opacity-50 scale-95" : ""
+                      } ${isDragOver && !isLastPage
+                        ? "ring-2 ring-primary scale-105"
+                        : ""
+                      } ${isLastPage ? "" : "select-none"}`}
                     onClick={(e) => {
                       if (!isLongPress) {
+                        e.preventDefault();
                         navigate(`/page-editor/${albumId}/${pageIndex}`);
                       }
                     }}
                   >
                     <CardContent className="p-4 relative">
-                      <div className="aspect-square bg-white overflow-hidden mb-3 rounded-lg shadow-sm">
-                        {renderedThumbnails[pageIndex] ? (
-                          <img src={renderedThumbnails[pageIndex]} alt={`Page ${pageIndex + 1}`} className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full bg-gray-100 flex items-center justify-center">
-                            <span className="text-gray-400">Loading...</span>
-                          </div>
-                        )}
+                      {/* PAGE PREVIEW */}
+                      <div className="aspect-square overflow-hidden mb-3 shadow-sm relative">
+                        {(() => {
+                          const layout = getPageLayout(page);
+
+                          if (!layout) {
+                            return (
+                              <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">
+                                No Preview
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <LazyPageThumbnail
+                              layout={layout}
+                              photos={photos}
+                              albumBg={album?.page_background_color}
+                            />
+                          );
+                        })()}
                       </div>
 
+                      {/* PAGE META */}
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-center text-sm font-medium">{isLastPage ? "Last Page" : `Page ${pageIndex + 1}`}</p>
-                          <p className="text-center text-xs text-muted-foreground">{isLastPage ? "ClickBook branding" : `${pagePhotos.length} photo${pagePhotos.length === 1 ? "" : "s"}`}</p>
+                          <p className="text-center text-sm font-medium">
+                            {isLastPage ? "Last Page" : `Page ${pageIndex + 1}`}
+                          </p>
+                          <p className="text-center text-xs text-muted-foreground">
+                            {isLastPage
+                              ? "ClickBook branding"
+                              : photos[pageIndex]
+                                ? "1 photo"
+                                : "Empty"}
+                          </p>
                         </div>
 
-                        {!isLastPage && pagePhotos[0] && (
+                        {!isLastPage && photos[pageIndex] && (
                           <div className="flex items-center gap-2">
                             <Button
-                              variant="ghost"
-                              size="icon"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                // open photo in modal or trigger delete
-                                deletePhoto(Number(pagePhotos[0].id));
+                                deletePage(page.id);
                               }}
-                              title="Delete photo"
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
@@ -1073,26 +1718,41 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
                 );
               })}
 
-              {/* Add New Page card */}
-              <Card className="cursor-pointer hover:shadow-lg transition-shadow border-2 border-dashed border-primary/30 hover:border-primary/60" onClick={() => setAddPageModalOpen(true)}>
+
+
+              {/* Add New Page / Add Photos card */}
+              <Card
+                className="cursor-pointer hover:shadow-lg transition-shadow border-2 border-dashed border-primary/30 hover:border-primary/60"
+                onClick={() => setAddPageModalOpen(true)}
+              >
                 <CardContent className="p-4">
-                  <div className="aspect-[3/2] bg-gradient-to-br from-primary/5 to-accent/5 rounded-lg overflow-hidden mb-3 border-2 border-dashed border-primary/20 flex items-center justify-center">
+                  <div className="aspect-[3/2] bg-gradient-to-br from-primary/5 to-accent/5  overflow-hidden mb-3 border-2 border-dashed border-primary/20 flex items-center justify-center">
                     <div className="text-center text-primary">
                       <div className="text-4xl mb-2">➕</div>
                       <div className="text-sm font-medium">Add New Page</div>
                       <div className="text-xs opacity-70">Upload images</div>
                     </div>
                   </div>
-                  <p className="text-center text-sm font-medium text-primary">Add New Page</p>
-                  <p className="text-center text-xs text-muted-foreground">Upload images for new pages</p>
+                  <p className="text-center text-sm font-medium text-primary">
+                    Add New Page
+                  </p>
+                  <p className="text-center text-xs text-muted-foreground">
+                    Upload images for new pages
+                  </p>
                 </CardContent>
               </Card>
             </div>
           )}
         </div>
 
-        {/* Photo Gallery Modal for adding pages */}
-        <PhotoGalleryModal isOpen={addPageModalOpen} onClose={() => setAddPageModalOpen(false)} albumId={albumId || ""} onPhotoSelect={handlePhotoSelect} onFileUpload={(files) => handleUploadFiles(files)} />
+        {/* Photo Gallery Modal for adding pages / photos */}
+        <PhotoGalleryModal
+          isOpen={addPageModalOpen}
+          createPageOnUpload={false} 
+          onClose={() => setAddPageModalOpen(false)}
+          albumId={albumId || ""}
+          onPhotoSelect={handlePhotoSelect}
+        />
 
         {/* Cover Editor */}
         <CoverEditor
@@ -1103,20 +1763,22 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
           selectedColor={selectedColor}
           selectedFont={selectedFont}
           albumDate={albumDate}
-          spineTitle={spineTitle}             // ✅ use state value
-          showMonthTag={showMonthTag}         // ✅ use state value
+          spineTitle={spineTitle}
+          showMonthTag={showMonthTag}
           textColor={textColor}
           showDate={showDate}
           coverLayout={coverLayout}
           onLiveChange={(liveData) => {
-            if (liveData.selectedColor) setSelectedColor(liveData.selectedColor);
+            if (liveData.selectedColor)
+              setSelectedColor(liveData.selectedColor);
             if (liveData.selectedFont) setSelectedFont(liveData.selectedFont);
             if (liveData.albumDate) setAlbumDate(liveData.albumDate);
             if (liveData.textColor) setTextColor(liveData.textColor);
             if (liveData.showDate !== undefined) setShowDate(liveData.showDate);
             if (liveData.coverLayout) setCoverLayout(liveData.coverLayout);
-            if (liveData.spineTitle) setSpineTitle(liveData.spineTitle);        // ✅ add this
-            if (liveData.showMonthTag !== undefined) setShowMonthTag(liveData.showMonthTag); // ✅ add this
+            if (liveData.spineTitle) setSpineTitle(liveData.spineTitle);
+            if (liveData.showMonthTag !== undefined)
+              setShowMonthTag(liveData.showMonthTag);
           }}
           onSave={async (coverData: any) => {
             updateAlbumDebounced({
@@ -1133,7 +1795,6 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
               }),
             });
 
-            // ✅ local state sync after save
             setSelectedFont(coverData.selectedFont);
             setSelectedColor(coverData.selectedColor);
             setAlbumDate(coverData.albumDate);
@@ -1145,15 +1806,16 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
           }}
         />
 
-
-
         {/* Book Preview */}
         <BookPreview
           isOpen={bookPreviewOpen}
           onClose={() => setBookPreviewOpen(false)}
           album={album}
-          photos={photos as any}
+          pages={sortedPages}
+          photos={photos}
+        // renderedThumbnails={renderedThumbnails}
         />
+
 
       </div>
     </div>
@@ -1161,3 +1823,5 @@ const updateAlbumDebounced = debounce(updateAlbum, 500);
 };
 
 export default Editor;
+
+import React from "react";

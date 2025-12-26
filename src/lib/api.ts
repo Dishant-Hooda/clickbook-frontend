@@ -1,37 +1,163 @@
 import axios, { AxiosHeaders, InternalAxiosRequestConfig } from "axios";
 
+/* ------------------------------------------------------------------
+   🔹 Utils
+------------------------------------------------------------------- */
+
+// 🟩 generate random temp username
+function randomCuteName() {
+  const adjectives = [
+    "Sunny","Clever","Happy","Magic","Spark","Gentle","Brave",
+    "Cosmic","Dreamy","Lucky","Royal","Swift","Golden","Charming"
+  ];
+  const nouns = [
+    "Panda","Tiger","Unicorn","Koala","Phoenix","Dancer",
+    "Wizard","Star","Pixel","Rider","Knight","Angel","Creator"
+  ];
+  const adj = adjectives[Math.floor(Math.random() * adjectives.length)];
+  const noun = nouns[Math.floor(Math.random() * nouns.length)];
+  const num = Math.floor(100 + Math.random() * 900);
+
+  return `${adj}${noun}${num}`;
+}
+
+/* ------------------------------------------------------------------
+   🔹 Axios instance
+------------------------------------------------------------------- */
+
 export const api = axios.create({
-  baseURL: "https://admin.clickbook.world", // Django backend
+  baseURL:
+    import.meta.env.VITE_API_BASE?.replace(/\/$/, "") ||
+    "https://admin.clickbook.world",
 });
 
-// Interceptor: attach access token (future-proof)
+/* ------------------------------------------------------------------
+   🔹 Request Interceptor
+   → Attach Access Token + Phone Number
+------------------------------------------------------------------- */
+
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const access = localStorage.getItem("access");
   const user = JSON.parse(localStorage.getItem("user") || "{}");
-  if (access) {
-    if (!config.headers) {
-      config.headers = new AxiosHeaders();
-    }
 
-    if (config.headers instanceof AxiosHeaders) {
-      config.headers.set("Authorization", `Bearer ${access}`);
-    } else {
-      (config.headers as Record<string, string>)["Authorization"] = `Bearer ${access}`;
-    }
+  if (!config.headers) {
+    config.headers = new AxiosHeaders();
   }
+
+  if (access) {
+    config.headers.set("Authorization", `Bearer ${access}`);
+  }
+
   if (user?.phoneNumber) {
-    config.headers.set("X-Phone", user.phoneNumber); // 🔥 this makes DRF auth work
+    config.headers.set("X-Phone", user.phoneNumber);
   }
+
   return config;
 });
 
-// Send OTP to WhatsApp
-export async function requestWhatsAppOTP(fullName: string, email: string, phoneNumber: string) {
-  const { data } = await api.post("/api/send-otp/", {
-    full_name: fullName,
-    email,
-    phone_number: phoneNumber,
+/* ------------------------------------------------------------------
+   🔄 Token Refresh Logic
+------------------------------------------------------------------- */
+
+let isRefreshing = false;
+let failedQueue: any[] = [];
+
+const processQueue = (error: any, token: string | null = null) => {
+  failedQueue.forEach(prom => {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve(token);
+    }
   });
+  failedQueue = [];
+};
+
+async function refreshAccessToken(): Promise<string> {
+  const refresh = localStorage.getItem("refresh");
+  if (!refresh) {
+    throw new Error("No refresh token");
+  }
+
+  const res = await axios.post(
+    `${import.meta.env.VITE_API_BASE}/api/token/refresh/`,
+    { refresh }
+  );
+
+  const newAccess = res.data.access;
+  localStorage.setItem("access", newAccess);
+
+  return newAccess;
+}
+
+/* ------------------------------------------------------------------
+   🔹 Response Interceptor
+   → Auto refresh token on 401
+------------------------------------------------------------------- */
+
+api.interceptors.response.use(
+  response => response,
+  async error => {
+    const originalRequest = error.config;
+
+    if (
+      error.response?.status === 401 &&
+      !originalRequest._retry
+    ) {
+      if (isRefreshing) {
+        return new Promise((resolve, reject) => {
+          failedQueue.push({
+            resolve: (token: string) => {
+              originalRequest.headers.Authorization = `Bearer ${token}`;
+              resolve(api(originalRequest));
+            },
+            reject,
+          });
+        });
+      }
+
+      originalRequest._retry = true;
+      isRefreshing = true;
+
+      try {
+        const newAccess = await refreshAccessToken();
+        processQueue(null, newAccess);
+
+        originalRequest.headers.Authorization = `Bearer ${newAccess}`;
+        return api(originalRequest);
+      } catch (err) {
+        processQueue(err, null);
+        logout();
+        return Promise.reject(err);
+      } finally {
+        isRefreshing = false;
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+/* ------------------------------------------------------------------
+   🟢 AUTH HELPERS
+------------------------------------------------------------------- */
+
+// Send OTP
+export async function requestWhatsAppOTP(phoneNumber: string) {
+  const tempName = randomCuteName();
+  const tempEmail = `${tempName.toLowerCase()}@cb.user`;
+
+  const { data } = await api.post("/api/send-otp/", {
+    phone_number: phoneNumber,
+    full_name: tempName,
+    email: tempEmail,
+  });
+
+  localStorage.setItem(
+    "user",
+    JSON.stringify({ phoneNumber, fullName: tempName, email: tempEmail })
+  );
+
   return data;
 }
 
@@ -42,18 +168,27 @@ export async function verifyWhatsAppOTP(phoneNumber: string, otp: string) {
     otp,
   });
 
-  // Save JWT + user data properly
   localStorage.setItem("access", data.access);
   localStorage.setItem("refresh", data.refresh);
-  localStorage.setItem("user", JSON.stringify(data.user));
+
+  const oldUser = JSON.parse(localStorage.getItem("user") || "{}");
+
+  localStorage.setItem(
+    "user",
+    JSON.stringify({
+      phoneNumber,
+      fullName: data?.user?.fullName || oldUser.fullName,
+      email: data?.user?.email || oldUser.email,
+    })
+  );
 
   return data;
 }
 
-
-// Logout helper
+// Logout
 export function logout() {
   localStorage.removeItem("user");
   localStorage.removeItem("access");
   localStorage.removeItem("refresh");
+  window.location.href = "/auth";
 }

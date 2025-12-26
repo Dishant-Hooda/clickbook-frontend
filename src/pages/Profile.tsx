@@ -175,7 +175,11 @@ const Profile = () => {
 
                   <div className="flex flex-col gap-2">
                     <Label>Email</Label>
-                    <Input value={profile.email} disabled />
+                    <Input
+                      value={profile.email}
+                      onChange={(e) => handleChange("email", e.target.value)}
+                    />
+
                   </div>
                 </div>
 
@@ -322,12 +326,12 @@ const Profile = () => {
 
                                 <span
                                   className={`text-xs px-2 py-1 rounded-full ${order.status === "delivered"
-                                      ? "bg-green-100 text-green-700"
-                                      : order.status === "shipped"
-                                        ? "bg-blue-100 text-blue-700"
-                                        : order.status === "cancelled"
-                                          ? "bg-red-100 text-red-600"
-                                          : "bg-yellow-100 text-yellow-700"
+                                    ? "bg-green-100 text-green-700"
+                                    : order.status === "shipped"
+                                      ? "bg-blue-100 text-blue-700"
+                                      : order.status === "cancelled"
+                                        ? "bg-red-100 text-red-600"
+                                        : "bg-yellow-100 text-yellow-700"
                                     }`}
                                 >
                                   {order.status.toUpperCase()}

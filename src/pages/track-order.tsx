@@ -1,6 +1,6 @@
 // TrackOrder.tsx (FINAL WITH TOTAL NOTE)
 import { useState, useEffect } from "react";
-import { Search, Package, Truck, CheckCircle, X } from "lucide-react";
+import { Search, Package, Truck, CheckCircle, X, Printer } from "lucide-react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -8,10 +8,10 @@ import Footer from "@/components/Footer";
 import { useSearchParams } from "react-router-dom";
 
 const STATUS_STEPS = [
-  { key: "pending", label: "Pending", icon: Search },
-  { key: "created", label: "Order Created", icon: Package },
+
   { key: "paid", label: "Payment Received", icon: CheckCircle },
-  { key: "shipped", label: "Shipped", icon: Truck },
+  { key: "printing", label: "Printing", icon: Printer },
+  { key: "shipped", label: "In Transit / On the Way", icon: Truck },
   { key: "delivered", label: "Delivered", icon: CheckCircle },
 ];
 

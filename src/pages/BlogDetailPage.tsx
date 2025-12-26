@@ -75,13 +75,15 @@ export default function BlogDetailPage() {
     <>
       <Navbar />
 
-      {/* 🔵 READING PROGRESS BAR */}
-      <div className="fixed top-0 left-0 w-full h-[4px] bg-slate-200 z-[999]">
+
+      {/* READ PROGRESS BAR (Fixed but below navbar) */}
+      <div className="fixed top-22 left-0 w-full h-[4px] bg-slate-200 z-[50]">
         <div
-          className="h-full bg-emerald-600 transition-all duration-150"
+          className="h-full bg-emerald-600 transition-all duration-200"
           style={{ width: `${progress}%` }}
         ></div>
       </div>
+
 
       {/* 🔵 FLOATING SHARE SIDEBAR (Desktop only) */}
       <div className="hidden lg:block fixed left-10 top-1/3 z-40">
@@ -153,8 +155,9 @@ export default function BlogDetailPage() {
 
       <main
         ref={contentRef}
-        className="max-w-4xl mx-auto px-4 md:px-0 pt-14 pb-20"
+        className="pt-22 max-w-4xl mx-auto px-4 md:px-0 pb-20"
       >
+
         <Link to="/blogs" className="text-sm text-slate-500 hover:underline mb-5 block">
           ← Back to all posts
         </Link>

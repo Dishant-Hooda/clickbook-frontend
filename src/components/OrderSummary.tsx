@@ -6,6 +6,10 @@ import { ShoppingCart, CreditCard, Truck, Shield } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import AddressConfirmModal from "@/components/AddressConfirmModal";
+import { useNavigate } from "react-router-dom";
+import { fireConfetti } from "@/utils/confetti";
+
+
 
 interface AlbumWithPhotos {
   cartId: number;
@@ -23,6 +27,7 @@ interface OrderSummaryProps {
 
 export const OrderSummary: React.FC<OrderSummaryProps> = ({ selectedAlbums }) => {
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   const [isLoading, setIsLoading] = useState(false);
 
@@ -42,11 +47,9 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({ selectedAlbums }) =>
   // PRICE CALCULATIONS
   // ---------------------------
   const subtotal = selectedAlbums.reduce((sum, a) => sum + a.lineTotal, 0);
-  const shipping = selectedAlbums.length > 0 ? 200 : 0;
-  const tax = subtotal * 0.08;
   const discount = couponValid?.discount || 0;
 
-  const finalTotal = subtotal + shipping + tax - discount;
+  const finalTotal = subtotal - discount;
 
   // ---------------------------
   // COUPON APPLY
@@ -169,12 +172,24 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({ selectedAlbums }) =>
               razorpay_signature: response.razorpay_signature,
             });
 
+
+
+
+            fireConfetti();
+
             toast({
-              title: "Order Confirmed! 🎉",
-              description: "Your payment was successful.",
+              title: "Order Confirmed 🎉",
+              description: "Preparing your album for print",
             });
 
+      
+            // update cart UI
             window.dispatchEvent(new CustomEvent("cart-updated"));
+
+            setTimeout(() => {
+              navigate("/profile"); // or /track-order?order=XXXX
+            }, 1200);
+
           } catch (err) {
             toast({
               title: "Verification Failed",
@@ -299,15 +314,6 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({ selectedAlbums }) =>
                   <span>₹{subtotal.toFixed(2)}</span>
                 </div>
 
-                <div className="flex justify-between">
-                  <span>Shipping</span>
-                  <span>₹{shipping.toFixed(2)}</span>
-                </div>
-
-                <div className="flex justify-between">
-                  <span>Tax (8%)</span>
-                  <span>₹{tax.toFixed(2)}</span>
-                </div>
 
                 {couponValid && (
                   <div className="flex justify-between text-green-700">
@@ -373,3 +379,5 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({ selectedAlbums }) =>
 };
 
 export default OrderSummary;
+
+

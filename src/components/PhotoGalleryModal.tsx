@@ -3,7 +3,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Upload, X, Plus, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -12,8 +17,7 @@ export type PhotoType = {
   album_id: number | string;
   image_url: string;
   caption?: string;
-  sort_order?: number;
-  created_at?: string;
+  sort_order?: number; created_at?: string;
 };
 
 interface PhotoGalleryModalProps {
@@ -22,10 +26,14 @@ interface PhotoGalleryModalProps {
   albumId: string;
   onPhotoSelect: (photo: PhotoType) => void;
   selectedPhotoId?: string | number;
+  createPageOnUpload?: boolean;
 }
 
-
 const API_BASE = import.meta.env.VITE_API_BASE || "/api";
+
+// 🔒 HARD LIMITS
+const MAX_IMAGES = 200;
+const MAX_SIZE = 10 * 1024 * 1024; // 10MB
 
 export const PhotoGalleryModal = ({
   isOpen,
@@ -33,45 +41,51 @@ export const PhotoGalleryModal = ({
   albumId,
   onPhotoSelect,
   selectedPhotoId,
+  createPageOnUpload = true,
 }: PhotoGalleryModalProps) => {
-  const [photos, setPhotos] = useState<PhotoType[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const { toast } = useToast();
 
+  const [photos, setPhotos] = useState<PhotoType[]>([]);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const remainingSlots = MAX_IMAGES - selectedFiles.length;
+  const dropDisabled = remainingSlots <= 0;
+
+  // -----------------------
+  // AUTH
+  // -----------------------
+  const authHeader = () => {
+    try {
+      const raw = localStorage.getItem("user");
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      if (parsed?.token) return { Authorization: `Token ${parsed.token}` };
+    } catch {}
+    return {};
+  };
+
+  // -----------------------
+  // LOAD PHOTOS
+  // -----------------------
   useEffect(() => {
     if (isOpen) loadPhotos();
   }, [isOpen, albumId]);
-
-  const authHeader = () => {
-    try {
-      const userRaw = localStorage.getItem("user");
-      if (!userRaw) return {};
-      const parsed = JSON.parse(userRaw);
-      if (parsed?.token) return { Authorization: `Token ${parsed.token}` };
-    } catch { }
-    return {};
-  };
 
   const loadPhotos = async () => {
     if (!albumId) return;
     setLoading(true);
     try {
       const res = await fetch(`${API_BASE}/api/albums/${albumId}/photos/`, {
-        headers: {
-          "Content-Type": "application/json",
-          ...authHeader(),
-        },
+        headers: { ...authHeader() },
       });
-      if (!res.ok) throw new Error(`Failed to fetch photos (${res.status})`);
       const data = await res.json();
       setPhotos(data || []);
-    } catch (err: any) {
-      console.error("Error loading photos:", err);
+    } catch (e) {
       toast({
-        title: "Error loading photos",
-        description: err.message || "Please try again later.",
+        title: "Failed to load photos",
         variant: "destructive",
       });
     } finally {
@@ -79,48 +93,74 @@ export const PhotoGalleryModal = ({
     }
   };
 
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files || []);
-    const imageFiles = files.filter((file) => file.type.startsWith("image/"));
-
-    // filter out files > 5 MB
-    const MAX_SIZE = 5 * 1024 * 1024; // 5 MB
-    const oversized = imageFiles.filter((file) => file.size > MAX_SIZE);
-
-    if (oversized.length > 0) {
+  // -----------------------
+  // FILE VALIDATION (SINGLE SOURCE)
+  // -----------------------
+  const processFiles = (files: File[]) => {
+    if (remainingSlots <= 0) {
       toast({
-        title: "File too large",
-        description: `Each image must be under 5 MB. ${oversized.length} file${oversized.length > 1 ? "s are" : " is"
-          } too large.`,
+        title: "Upload limit reached",
+        description: `You can upload up to ${MAX_IMAGES} images at a time.`,
         variant: "destructive",
       });
-    }
-
-    const validFiles = imageFiles.filter((file) => file.size <= MAX_SIZE);
-
-    if (validFiles.length === 0) {
-      setSelectedFiles([]);
       return;
     }
 
-    if (validFiles.length !== imageFiles.length || oversized.length > 0) {
+    const allowed = files.slice(0, remainingSlots);
+
+    if (files.length > allowed.length) {
       toast({
-        title: "Some files skipped",
-        description: "Only images under 5 MB are allowed.",
+        title: "Upload limit reached",
+        description:
+          "You can upload 200 images at a time. Please upload these first, then add more.",
         variant: "destructive",
       });
     }
 
-    setSelectedFiles(validFiles);
+    const valid: File[] = [];
+
+    for (const file of allowed) {
+      if (!file.type.startsWith("image/")) continue;
+
+      if (file.size > MAX_SIZE) {
+        toast({
+          title: "File too large",
+          description: `${file.name} exceeds 10MB`,
+          variant: "destructive",
+        });
+        continue;
+      }
+
+      valid.push(file);
+    }
+
+    setSelectedFiles((prev) => [...prev, ...valid]);
   };
 
-
-  const removeFile = (index: number) => {
-    setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
+  // -----------------------
+  // INPUT SELECT
+  // -----------------------
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    processFiles(Array.from(e.target.files || []));
   };
 
-  const handleUploadNewImages = async () => {
-    if (selectedFiles.length === 0 || !albumId) return;
+  // -----------------------
+  // DRAG & DROP
+  // -----------------------
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+
+    if (dropDisabled) return;
+
+    processFiles(Array.from(e.dataTransfer.files));
+  };
+
+  // -----------------------
+  // UPLOAD
+  // -----------------------
+  const handleUpload = async () => {
+    if (!selectedFiles.length || !albumId) return;
     setUploading(true);
 
     try {
@@ -128,34 +168,27 @@ export const PhotoGalleryModal = ({
         const fd = new FormData();
         fd.append("album_id", albumId);
         fd.append("image", file);
+        fd.append("create_page", createPageOnUpload ? "true" : "false");
 
         const res = await fetch(`${API_BASE}/api/upload-photo/`, {
           method: "POST",
-          headers: {
-            ...authHeader(), // don't manually set Content-Type for FormData
-          },
+          headers: { ...authHeader() },
           body: fd,
         });
 
-        if (!res.ok) {
-          const errText = await res.text();
-          throw new Error(`Upload failed (${res.status}) - ${errText}`);
-        }
+        if (!res.ok) throw new Error("Upload failed");
       }
 
       toast({
-        title: "Upload complete!",
-        description: `${selectedFiles.length} image${selectedFiles.length === 1 ? "" : "s"
-          } uploaded successfully.`,
+        title: "Upload complete",
+        description: `${selectedFiles.length} images uploaded`,
       });
 
       setSelectedFiles([]);
-      await loadPhotos();
-    } catch (err: any) {
-      console.error("Upload error:", err);
+      loadPhotos();
+    } catch {
       toast({
         title: "Upload failed",
-        description: err.message || "Please try again later.",
         variant: "destructive",
       });
     } finally {
@@ -163,140 +196,148 @@ export const PhotoGalleryModal = ({
     }
   };
 
-  const handlePhotoClick = (photo: PhotoType) => {
-    onPhotoSelect(photo);
-    onClose();
-  };
-
+  // -----------------------
+  // RENDER
+  // -----------------------
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center justify-between">
-            <span>Choose Photo</span>
-
-          </DialogTitle>
+          <DialogTitle>Choose Photo</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-6">
-          {/* Upload New Images Section */}
-          <div className="border rounded-lg p-4">
-            <h3 className="font-medium mb-4 flex items-center gap-2">
-              <Plus className="h-4 w-4" />
-              Upload New Images
-            </h3>
+        {/* UPLOAD AREA */}
+        <div className="border rounded-lg p-4 space-y-3">
+          <h3 className="font-medium flex items-center gap-2">
+            <Plus className="h-4 w-4" /> Upload New Images
+          </h3>
 
-            <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-6 text-center hover:border-primary/50 transition-colors mb-4">
-              <Upload className="h-8 w-8 mx-auto mb-3 text-muted-foreground" />
-              <p className="text-sm font-medium mb-2">
-                Drag & drop your images here
-              </p>
-              <p className="text-xs text-muted-foreground mb-3">
-                or click to browse files
-              </p>
-              <Input
-                type="file"
-                multiple
-                accept="image/*"
-                onChange={handleFileSelect}
-                className="hidden"
-                id="gallery-file-upload"
-              />
-              <Label htmlFor="gallery-file-upload" className="cursor-pointer">
-                <div className="inline-flex items-center justify-center rounded-md text-sm font-medium border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2">
-                  Choose Files
-                </div>
-              </Label>
-            </div>
+          <p className="text-xs text-muted-foreground">
+            Upload up to <b>200 images at a time</b>
+          </p>
 
-            {selectedFiles.length > 0 && (
-              <div className="mb-4">
-                <h4 className="font-medium mb-2">
-                  Selected Images ({selectedFiles.length})
-                </h4>
-                <div className="grid grid-cols-6 gap-2 max-h-32 overflow-y-auto">
-                  {selectedFiles.map((file, index) => (
-                    <div key={index} className="relative group">
-                      <img
-                        src={URL.createObjectURL(file)}
-                        alt={`Preview ${index + 1}`}
-                        className="w-full h-16 object-cover rounded"
-                      />
-                      <button
-                        onClick={() => removeFile(index)}
-                        className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-                <Button
-                  onClick={handleUploadNewImages}
-                  disabled={uploading}
-                  className="mt-3"
-                  size="sm"
-                >
-                  {uploading
-                    ? "Uploading..."
-                    : `Upload ${selectedFiles.length} Image${selectedFiles.length === 1 ? "" : "s"
-                    }`}
-                </Button>
-              </div>
+          <div
+            className={`border-2 border-dashed rounded-lg p-6 text-center transition-all
+              ${
+                dropDisabled
+                  ? "border-destructive bg-destructive/5 cursor-not-allowed"
+                  : isDragging
+                  ? "border-primary bg-primary/5"
+                  : "border-muted-foreground/25 hover:border-primary/50"
+              }`}
+            onDragOver={(e) => {
+              if (dropDisabled) return;
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+          >
+            <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+
+            {dropDisabled ? (
+              <p className="text-sm text-destructive font-medium">
+                Upload limit reached (200 images)
+              </p>
+            ) : isDragging ? (
+              <p className="text-sm font-semibold text-primary">
+                Release to upload
+              </p>
+            ) : (
+              <>
+                <p className="text-sm font-medium">Drag & drop images here</p>
+                <p className="text-xs text-muted-foreground">
+                  or click to browse
+                </p>
+              </>
             )}
+
+            <Input
+              type="file"
+              multiple
+              accept="image/*"
+              onChange={handleFileSelect}
+              disabled={dropDisabled}
+              className="hidden"
+              id="gallery-upload"
+            />
+            <Label htmlFor="gallery-upload" className="cursor-pointer">
+              <Button variant="outline" size="sm" className="mt-3">
+                Choose Files
+              </Button>
+            </Label>
           </div>
 
-          {/* Existing Photos */}
-          <div>
-            <h3 className="font-medium mb-4">
-              Choose from Existing Photos ({photos.length})
-            </h3>
+          {selectedFiles.length > 0 && (
+            <>
+              <p className="text-sm font-medium">
+                Selected Images ({selectedFiles.length} / 200)
+              </p>
 
-            {loading ? (
-              <div className="flex items-center justify-center py-12">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-              </div>
-            ) : photos.length === 0 ? (
-              <div className="text-center py-12 text-muted-foreground">
-                <p>No photos uploaded yet.</p>
-                <p className="text-sm">
-                  Upload some images above to get started.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-4 md:grid-cols-6 gap-3 max-h-80 overflow-y-auto">
-                {photos.map((photo) => (
-                  <Card
-                    key={photo.id}
-                    className={`cursor-pointer hover:shadow-md transition-all relative ${selectedPhotoId === photo.id ? "ring-2 ring-primary" : ""
-                      }`}
-                    onClick={() => handlePhotoClick(photo)}
-                  >
-                    <CardContent className="p-2">
-                      <div className="aspect-square rounded overflow-hidden">
-                        <img
-                          src={photo.image_url}
-                          alt={photo.caption || "Photo"}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      {selectedPhotoId === photo.id && (
-                        <div className="absolute top-1 right-1 bg-primary text-primary-foreground rounded-full p-1">
-                          <Check className="h-3 w-3" />
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
+              <div className="grid grid-cols-6 gap-2 max-h-32 overflow-y-auto">
+                {selectedFiles.map((file, i) => (
+                  <div key={i} className="relative">
+                    <img
+                      src={URL.createObjectURL(file)}
+                      className="h-16 w-full object-cover rounded"
+                    />
+                    <button
+                      onClick={() =>
+                        setSelectedFiles((p) => p.filter((_, x) => x !== i))
+                      }
+                      className="absolute -top-1 -right-1 bg-destructive text-white rounded-full p-1"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
                 ))}
               </div>
-            )}
-          </div>
 
-          <div className="flex justify-end">
-            <Button variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
+              <Button onClick={handleUpload} disabled={uploading} size="sm">
+                {uploading ? "Uploading..." : "Upload Images"}
+              </Button>
+            </>
+          )}
+        </div>
+
+        {/* EXISTING PHOTOS */}
+        <div>
+          <h3 className="font-medium mb-3">
+            Existing Photos ({photos.length})
+          </h3>
+
+          <div className="grid grid-cols-4 md:grid-cols-6 gap-3 max-h-80 overflow-y-auto">
+            {photos.map((photo) => (
+              <Card
+                key={photo.id}
+                onClick={() => {
+                  onPhotoSelect(photo);
+                  onClose();
+                }}
+                className={`cursor-pointer ${
+                  selectedPhotoId === photo.id
+                    ? "ring-2 ring-primary"
+                    : ""
+                }`}
+              >
+                <CardContent className="p-2">
+                  <img
+                    src={photo.image_url}
+                    className="aspect-square object-cover rounded"
+                  />
+                  {selectedPhotoId === photo.id && (
+                    <Check className="absolute top-1 right-1 h-4 w-4 text-primary" />
+                  )}
+                </CardContent>
+              </Card>
+            ))}
           </div>
+        </div>
+
+        <div className="flex justify-end">
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
