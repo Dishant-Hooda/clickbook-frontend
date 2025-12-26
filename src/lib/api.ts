@@ -186,9 +186,16 @@ export async function verifyWhatsAppOTP(phoneNumber: string, otp: string) {
 }
 
 // Logout
-export function logout() {
-  localStorage.removeItem("user");
+export const logout = (navigate?: (path: string) => void) => {
   localStorage.removeItem("access");
   localStorage.removeItem("refresh");
-  window.location.href = "/auth";
-}
+  localStorage.removeItem("phone");
+  localStorage.removeItem("user")
+  localStorage.removeItem("token_expires_at");
+
+  if (navigate) {
+    navigate("/auth");
+  } else {
+    window.location.href = "/auth";
+  }
+};

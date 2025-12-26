@@ -85,11 +85,18 @@ const Auth = () => {
     try {
       const res = await verifyWhatsAppOTP(phone, otp);
       if (res?.access) {
-        toast({ title: "Welcome 🎉", description: "Logged in successfully" });
+        const now = Date.now();
+        const EXPIRE_MINUTES = 600;
+        toast({ title: "Welcome 🎉", description: "Logged in successfully. After 10 Hrs you will be logged out automatically!!" });
 
         localStorage.setItem("access", res.access);
         localStorage.setItem("refresh", res.refresh);
         localStorage.setItem("phone", phone);
+
+        localStorage.setItem(
+    "token_expires_at",
+    String(now + EXPIRE_MINUTES * 60 * 1000)
+  );
 
         // return user where he came from
         const last = localStorage.getItem("redirect_after_login") || "/";
