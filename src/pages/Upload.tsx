@@ -64,7 +64,7 @@ async function uploadWithRetry(
     return await apiCall();
   } catch (err) {
     if (retries < 2) {
-      console.warn(`🔁 Retry ${retries + 1}/3 for image ${index}`);
+
       return uploadWithRetry(apiCall, index, retries + 1);
     }
     throw err;
@@ -114,7 +114,7 @@ const Upload = () => {
       })
       .catch((err: any) => {
         if (!mounted) return;
-        console.error("Categories fetch error:", err);
+
         setCatError(err?.message || "Failed to load categories");
         setCategories([]);
       })
@@ -329,7 +329,7 @@ const Upload = () => {
 
       navigate(`/editor/${album.id}`);
     } catch (error: any) {
-      console.error("Upload error:", error);
+
       toast({
         title: "Upload failed",
         description:

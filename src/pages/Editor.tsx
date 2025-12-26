@@ -264,7 +264,7 @@ export const Editor = () => {
         description: "Your changes have been saved.",
       });
     } catch (err: any) {
-      console.error("Error updating album:", err);
+
       toast({
         title: "Update failed",
         description: err.message || "Please try again.",
@@ -469,9 +469,9 @@ export const Editor = () => {
 
     try {
       out = canvas.toDataURL({ format: "png", multiplier: 2 });
-      console.log("✅ Rendered OK:", out.slice(0, 50));
+
     } catch (e) {
-      console.error("❌ TAINTED CANVAS:", e);
+
       throw e; // VERY IMPORTANT
     }
 
@@ -512,7 +512,7 @@ export const Editor = () => {
 
       setAlbumPages(pages);
     } catch (err) {
-      console.error("Error loading pages:", err);
+
       setAlbumPages([]);
     }
   };
@@ -574,7 +574,7 @@ export const Editor = () => {
           if (coverSettings.showMonthTag !== undefined)
             setShowMonthTag(coverSettings.showMonthTag);
         } catch (err) {
-          console.warn("[Editor] invalid description JSON", err);
+    
         }
       }
 
@@ -595,7 +595,7 @@ export const Editor = () => {
       // Album pages (1 page per photo + 1 branding)
       await loadAlbumPages(albumJson.id, sortedPhotos);
     } catch (err: any) {
-      console.error("[Editor] Error loading album:", err);
+
       toast({
         title: "Error loading album",
         description: err.message || "Please try again later.",
@@ -680,11 +680,7 @@ export const Editor = () => {
           !Array.isArray(layout.items) ||
           layout.items.length === 0
         ) {
-          console.warn(
-            "Skipping page, invalid layout",
-            page.page_number,
-            layout
-          );
+   
           continue;
         }
 
@@ -696,7 +692,7 @@ export const Editor = () => {
           );
           previews[page.page_number] = img;
         } catch (err) {
-          console.warn("Preview render failed for page", page.page_number, err);
+
         }
       }
 
@@ -739,7 +735,7 @@ export const Editor = () => {
         description: "Order updated successfully.",
       });
     } catch (err: any) {
-      console.error("Reorder error:", err);
+
       toast({
         title: "Reorder Failed",
         description: err.message || "Please try again.",
@@ -788,7 +784,7 @@ export const Editor = () => {
       const pageIdOrder = reorderedPages.map((p) => p.id);
       await reorderPagesOnServer(pageIdOrder);
     } catch (err) {
-      console.error("Error in reorderPages:", err);
+
       await loadAlbumData();
     }
   };
@@ -826,7 +822,7 @@ export const Editor = () => {
       // We reload from server afterwards to sync pages+photos
       return json;
     } catch (err: any) {
-      console.error("Upload error:", err);
+
       toast({
         title: "Upload failed",
         description: err.message || "Please try again.",
@@ -852,7 +848,7 @@ export const Editor = () => {
       });
       await loadAlbumData();
     } catch (err: any) {
-      console.error("Delete photo error:", err);
+
       toast({
         title: "Delete failed",
         description: err.message || "Please try again.",
@@ -884,7 +880,7 @@ export const Editor = () => {
 
       await loadAlbumData();
     } catch (err: any) {
-      console.error("Delete page error:", err);
+
       toast({
         title: "Delete failed",
         description: err.message || "Please try again.",
@@ -953,7 +949,7 @@ export const Editor = () => {
           });
           target.dispatchEvent(dragEvent);
         } catch (err) {
-          console.warn("DragStart simulation failed:", err);
+
         }
       }
 

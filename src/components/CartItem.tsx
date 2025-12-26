@@ -31,7 +31,7 @@ const CartItem = ({
   onEdit,
   onQuantityChange,
 }: CartItemProps) => {
-  console.log("🛒 Cart album data:", album);
+
 
   const coverImage = album.photos?.[0] || null;
 

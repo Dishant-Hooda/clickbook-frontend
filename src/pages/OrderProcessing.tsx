@@ -96,7 +96,7 @@ export default function OrderProcessing() {
 
         setStatus("done");
       } catch (err: any) {
-        console.error(err);
+
         setError(err.message || "Something went wrong");
         setStatus("error");
       }

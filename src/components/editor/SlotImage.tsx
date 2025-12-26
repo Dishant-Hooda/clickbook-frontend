@@ -88,7 +88,7 @@ export default function SlotImage({
 
 
     useEffect(() => {
-  console.log("FILTER:", cssFilter);
+
 }, [cssFilter]);
 
 

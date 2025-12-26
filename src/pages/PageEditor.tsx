@@ -483,7 +483,7 @@ export const PageEditor = () => {
 
 
       } catch (err: any) {
-        console.error("PageEditor load error", err);
+
         toast({
           title: "Error loading page",
           description: err.message || "Please try again.",
@@ -585,7 +585,7 @@ export const PageEditor = () => {
         description: "Your page design was saved successfully",
       });
     } catch (err) {
-      console.error("Save page error:", err);
+
       toast({
         title: "Save failed",
         variant: "destructive",
@@ -701,7 +701,7 @@ export const PageEditor = () => {
         throw new Error(txt);
       }
     } catch (err) {
-      console.error(err);
+
       toast({
         title: "Failed to update background",
         variant: "destructive",
@@ -800,7 +800,7 @@ export const PageEditor = () => {
       // ✅ ONE undo entry
       setLayout(updatedLayout);
     } catch (err) {
-      console.error(err);
+
       toast({
         title: "Crop failed",
         description: "Unable to replace image",

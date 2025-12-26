@@ -56,7 +56,7 @@ const Profile = () => {
         const ordersRes = await api.get(`/api/orders/my/${user.phoneNumber}/`);
         setOrders(ordersRes.data);
       } catch (err) {
-        console.error(err);
+
         toast({
           title: "Error",
           description: "Unable to load your profile or orders.",

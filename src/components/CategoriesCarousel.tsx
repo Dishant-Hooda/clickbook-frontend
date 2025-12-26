@@ -82,7 +82,7 @@ export default function CategoriesCarousel({
       })
       .catch((err: any) => {
         if (!mounted) return;
-        console.error("Categories fetch error:", err);
+
         setError(err?.message || "Failed to load categories");
         setCategories([]);
       })
@@ -138,7 +138,7 @@ export default function CategoriesCarousel({
         try {
           onStartCreate(cat);
         } catch (err) {
-          console.error("onStartCreate handler threw:", err);
+
         }
         return;
       }

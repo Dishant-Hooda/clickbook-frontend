@@ -30,7 +30,7 @@ export default function AddressConfirmModal({ open, onClose, onConfirmed }) {
           pincode: data.pincode || "",
         });
       } catch (err) {
-        console.error("Address load failed:", err);
+        
       }
     }
     loadAddress();

@@ -42,7 +42,7 @@ export default function TrackOrderPage() {
       setOrder(res.data);
     } catch (err) {
       setOrder(null);
-      console.error("Track order error:", err);
+
     } finally {
       setLoading(false);
     }

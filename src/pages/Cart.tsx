@@ -42,7 +42,7 @@ const loadEverything = async () => {
     setCartItems(cartRes.data.items || []);
 
   } catch (err) {
-    console.error(err);
+
   } finally {
     setLoading(false);
   }
@@ -86,7 +86,7 @@ const selectedAlbums = cartItems
       )
     );
   } catch (err) {
-    console.error(err);
+
     toast({
       title: "Error",
       description: "Unable to update quantity.",
