@@ -25,6 +25,7 @@ import {
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api"; // ✅ your axios instance configured for Django backend
+import { compressImage } from "@/utils/imageCompression";
 
 type ApiCard = {
   id: number;
@@ -92,6 +93,8 @@ const Upload = () => {
   const isLoggedIn = () => {
     return !!localStorage.getItem("user");
   };
+
+
 
 
   // ✅ Fetch categories from Django
@@ -162,7 +165,7 @@ const Upload = () => {
     if (opt) setSelectedCategory(opt.value);
   }, [loadingCategories, categories, searchParams]);
 
-  const handleDroppedFiles = (files: File[]) => {
+  const handleDroppedFiles = async (files: File[]) => {
     const validImages = files.filter((file) => {
       if (!file.type.startsWith("image/")) {
         toast({
@@ -185,10 +188,18 @@ const Upload = () => {
       return true;
     });
 
-    setSelectedFiles((prev) => [...prev, ...validImages]);
+    // 🔥 NEW: compress images BEFORE saving to state
+    const compressedImages = await Promise.all(
+      validImages.map((file) => compressImage(file))
+    );
+
+    setSelectedFiles((prev) => [...prev, ...compressedImages]);
   };
 
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+
+  const handleFileSelect = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const files = Array.from(event.target.files || []);
 
     const validImages = files.filter((file) => {
@@ -204,7 +215,7 @@ const Upload = () => {
       if (file.size > MAX_FILE_SIZE) {
         toast({
           title: "File too large",
-          description: `${file.name} exceeds 5MB limit.`,
+          description: `${file.name} exceeds 10MB limit.`,
           variant: "destructive",
         });
         return false;
@@ -213,8 +224,14 @@ const Upload = () => {
       return true;
     });
 
-    setSelectedFiles((prev) => [...prev, ...validImages]);
+    // 🔥 NEW: compress before adding to state
+    const compressedImages = await Promise.all(
+      validImages.map((file) => compressImage(file))
+    );
+
+    setSelectedFiles((prev) => [...prev, ...compressedImages]);
   };
+
 
   const removeFile = (index: number) => {
     setSelectedFiles((prev) => prev.filter((_, i) => i !== index));

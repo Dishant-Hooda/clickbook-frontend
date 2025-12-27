@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Upload, X, Plus, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { compressImage } from "@/utils/imageCompression";
 
 export type PhotoType = {
   id: number | string;
@@ -63,7 +64,7 @@ export const PhotoGalleryModal = ({
       if (!raw) return {};
       const parsed = JSON.parse(raw);
       if (parsed?.token) return { Authorization: `Token ${parsed.token}` };
-    } catch {}
+    } catch { }
     return {};
   };
 
@@ -96,7 +97,7 @@ export const PhotoGalleryModal = ({
   // -----------------------
   // FILE VALIDATION (SINGLE SOURCE)
   // -----------------------
-  const processFiles = (files: File[]) => {
+  const processFiles = async (files: File[]) => {
     if (remainingSlots <= 0) {
       toast({
         title: "Upload limit reached",
@@ -134,8 +135,14 @@ export const PhotoGalleryModal = ({
       valid.push(file);
     }
 
-    setSelectedFiles((prev) => [...prev, ...valid]);
+    // 🔥 NEW: compress images BEFORE storing them
+    const compressed = await Promise.all(
+      valid.map((file) => compressImage(file))
+    );
+
+    setSelectedFiles((prev) => [...prev, ...compressed]);
   };
+
 
   // -----------------------
   // INPUT SELECT
@@ -218,10 +225,9 @@ export const PhotoGalleryModal = ({
 
           <div
             className={`border-2 border-dashed rounded-lg p-6 text-center transition-all
-              ${
-                dropDisabled
-                  ? "border-destructive bg-destructive/5 cursor-not-allowed"
-                  : isDragging
+              ${dropDisabled
+                ? "border-destructive bg-destructive/5 cursor-not-allowed"
+                : isDragging
                   ? "border-primary bg-primary/5"
                   : "border-muted-foreground/25 hover:border-primary/50"
               }`}
@@ -314,11 +320,10 @@ export const PhotoGalleryModal = ({
                   onPhotoSelect(photo);
                   onClose();
                 }}
-                className={`cursor-pointer ${
-                  selectedPhotoId === photo.id
+                className={`cursor-pointer ${selectedPhotoId === photo.id
                     ? "ring-2 ring-primary"
                     : ""
-                }`}
+                  }`}
               >
                 <CardContent className="p-2">
                   <img
