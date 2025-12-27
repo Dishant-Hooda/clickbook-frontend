@@ -523,6 +523,7 @@ const Upload = () => {
                       <div key={index} className="relative group">
                         <img
                           src={URL.createObjectURL(file)}
+                          loading="lazy"
                           alt={`Preview ${index + 1}`}
                           className="w-full h-16 object-cover rounded-lg"
                         />

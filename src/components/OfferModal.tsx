@@ -167,6 +167,7 @@ export default function OfferModal({ isOpen, onClose, apiUrl = DEFAULT_API }: Of
           {showContent && offer!.image ? (
             <img
               src={offer!.image}
+              
               alt={offer!.title || "Offer image"}
               className="w-full h-64 object-contain border-border"
             />

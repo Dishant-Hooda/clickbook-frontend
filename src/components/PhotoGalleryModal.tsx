@@ -285,6 +285,7 @@ export const PhotoGalleryModal = ({
                   <div key={i} className="relative">
                     <img
                       src={URL.createObjectURL(file)}
+                      loading="lazy"
                       className="h-16 w-full object-cover rounded"
                     />
                     <button
@@ -328,6 +329,7 @@ export const PhotoGalleryModal = ({
                 <CardContent className="p-2">
                   <img
                     src={photo.image_url}
+                    loading="lazy"
                     className="aspect-square object-cover rounded"
                   />
                   {selectedPhotoId === photo.id && (

@@ -72,6 +72,7 @@ const Navbar = () => {
           <NavLink to="/" className="flex items-center space-x-2">
             <img
               src="/logo-winter.svg"
+              loading="lazy"
               alt="ClickBook Logo"
               className="h-14 md:h-20 w-auto"
             />

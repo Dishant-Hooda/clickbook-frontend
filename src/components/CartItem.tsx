@@ -51,6 +51,7 @@ const CartItem = ({
           {coverImage ? (
             <img
               src={coverImage}
+              loading="lazy"
               alt={album.title}
               className="h-full w-full object-cover"
             />

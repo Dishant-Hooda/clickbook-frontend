@@ -1201,7 +1201,9 @@ export const Editor = () => {
                           return (
                             <div className="flex-1 overflow-hidden  relative">
                               <img
+                              
                                 src={renderedImage}
+                                loading="lazy"
                                 alt="Cover"
                                 className="w-full h-full object-contain"
                               />
@@ -1212,6 +1214,7 @@ export const Editor = () => {
                             <div className="flex-1 bg-white overflow-hidden shadow-lg">
                               <img
                                 src={coverPhoto.image_url}
+                                loading="lazy"
                                 alt="Cover"
                                 className="w-full h-full object-contain"
                               />
@@ -1234,6 +1237,7 @@ export const Editor = () => {
                         {renderedImage ? (
                           <img
                             src={renderedImage}
+                            loading="lazy"
                             alt="Cover"
                             className="w-full h-full object-cover"
                           />
@@ -1257,6 +1261,7 @@ export const Editor = () => {
                       <div className="h-full bg-white p-6">
                         <img
                           src={renderedImage}
+                          loading="lazy"
                           alt="Cover"
                           className="w-full h-full object-contain"
                         />

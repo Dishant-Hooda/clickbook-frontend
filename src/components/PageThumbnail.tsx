@@ -95,6 +95,7 @@ const PageThumbnail = forwardRef<HTMLDivElement, Props>(
                   <img
                     src={img}
                     crossOrigin="anonymous"
+                    loading="lazy"
                     draggable={false}
                     className="absolute"
                     style={{

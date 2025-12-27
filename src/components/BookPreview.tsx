@@ -261,6 +261,7 @@ export const BookPreview = ({
             {photos[0] && coverLayout !== "classic" && (
               <img
                 src={photos[0].image_url}
+                loading="lazy"
                 crossOrigin="anonymous"
                 style={{
                   position: "absolute",

@@ -165,6 +165,7 @@ export default function HeroGallery({
                 >
                   <img
                     src={img.image}
+                    loading="lazy"
                     alt={`Thumbnail ${i + 1}`}
                     className="w-20 h-20 object-cover rounded"
                   />

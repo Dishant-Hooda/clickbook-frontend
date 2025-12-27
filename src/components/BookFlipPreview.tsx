@@ -43,6 +43,7 @@ export const BookFlipPreview = forwardRef<any, BookFlipPreviewProps>(
               ) : (
                 <img
                   src={src}
+                  loading="lazy"
                   draggable={false}
                   className="w-full h-full object-contain"
                 />
