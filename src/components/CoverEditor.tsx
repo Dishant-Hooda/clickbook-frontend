@@ -230,7 +230,7 @@ export const CoverEditor = ({
                         )}
                       </div>
                       {coverPhoto ? (
-                        <img src={coverPhoto} loading="lazy" className="w-full h-full object-contain" alt="Cover" />
+                        <img src={coverPhoto} loading="lazy" crossOrigin="anonymous" className="w-full h-full object-contain" alt="Cover" />
                       ) : (
                         <div className="flex-1 bg-white/30 border-2 border-dashed border-white/40 flex items-center justify-center text-white/70">
                           No cover image
@@ -239,12 +239,12 @@ export const CoverEditor = ({
                     </div>
                   )}
                   {coverLayout === "cover" && (
-                    <img src={coverPhoto || ""} alt="Cover" loading="lazy" className="w-full h-full object-cover" />
+                    <img src={coverPhoto || ""} alt="Cover" crossOrigin="anonymous" loading="lazy" className="w-full h-full object-cover" />
                   )}
                   {coverLayout === "contain" && (
                     <div className="h-full bg-white flex items-center justify-center">
                       {coverPhoto ? (
-                        <img src={coverPhoto} loading="lazy" alt="Cover" className="w-full h-full object-contain" />
+                        <img src={coverPhoto} loading="lazy" crossOrigin="anonymous" alt="Cover" className="w-full h-full object-contain" />
                       ) : (
                         <div className="text-gray-400">No cover image</div>
                       )}

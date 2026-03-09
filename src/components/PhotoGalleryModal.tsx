@@ -286,6 +286,7 @@ export const PhotoGalleryModal = ({
                     <img
                       src={URL.createObjectURL(file)}
                       loading="lazy"
+                      crossOrigin="anonymous"
                       className="h-16 w-full object-cover rounded"
                     />
                     <button
@@ -329,6 +330,7 @@ export const PhotoGalleryModal = ({
                 <CardContent className="p-2">
                   <img
                     src={photo.image_url}
+                    crossOrigin="anonymous"
                     loading="lazy"
                     className="aspect-square object-cover rounded"
                   />

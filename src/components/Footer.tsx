@@ -19,7 +19,7 @@ const Footer = () => {
           {/* Company Info */}
           <div className="space-y-4">
             <Link to="/" className="flex items-center space-x-2">
-              <img src="/logo-winter.svg" alt="ClickBook Logo" className="h-20 w-auto" />
+              <img src="/logo-winter.svg" alt="ClickBook Logo" crossOrigin="anonymous" className="h-20 w-auto" />
               
             </Link>
             <p className="text-sm text-muted-foreground">

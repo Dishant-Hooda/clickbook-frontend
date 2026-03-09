@@ -147,6 +147,7 @@ export function SlotImage({
       <img
         ref={imgRef}
         loading="lazy"
+        crossOrigin="anonymous"
         src={src}
         draggable={false}
         alt=""

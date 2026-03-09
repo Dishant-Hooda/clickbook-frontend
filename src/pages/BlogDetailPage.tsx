@@ -149,6 +149,7 @@ export default function BlogDetailPage() {
       >
         <img
           src={post.image}
+          crossOrigin="anonymous"
           className="w-full h-full object-cover"
         />
       </motion.div>
@@ -195,6 +196,7 @@ export default function BlogDetailPage() {
             {images.slice(1).map((src, i) => (
               <img
                 key={i}
+                crossOrigin="anonymous"
                 src={src}
                 loading="lazy"
                 className="rounded-xl shadow w-full h-72 object-cover"
@@ -225,6 +227,7 @@ export default function BlogDetailPage() {
                 >
                   <img
                     src={r.image}
+                    crossOrigin="anonymous"
                     className="w-full h-40 object-cover rounded-lg mb-3"
                   />
                   <h3 className="text-lg font-semibold">{r.title}</h3>

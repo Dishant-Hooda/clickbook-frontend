@@ -133,6 +133,7 @@ export default function HeroGallery({
                         src={img.image}
                         alt=""
                         loading="lazy"
+                        crossOrigin="anonymous"
                         className="w-full h-full object-contain"
                         style={{ borderRadius: 12 }}
                       />
@@ -166,6 +167,7 @@ export default function HeroGallery({
                   <img
                     src={img.image}
                     loading="lazy"
+                    crossOrigin="anonymous"
                     alt={`Thumbnail ${i + 1}`}
                     className="w-20 h-20 object-cover rounded"
                   />

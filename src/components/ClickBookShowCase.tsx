@@ -23,6 +23,7 @@ export default function ClickbookShowcase() {
           <img
             src="/static/images/clickbooksample.png"
             alt="Clickbook sample preview"
+            crossOrigin="anonymous"
             className="rounded-xl shadow-md object-cover"
           />
         </div>

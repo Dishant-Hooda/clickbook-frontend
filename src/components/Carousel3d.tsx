@@ -215,7 +215,7 @@ export const Carousel3D: React.FC<Carousel3DProps> = ({ items }) => {
                     >
                       <img
                         src={src}
-                        
+                        crossOrigin="anonymous"
                         alt={`${item.title} ${i + 1}`}
                         className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
                       />

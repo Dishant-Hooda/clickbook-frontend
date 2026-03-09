@@ -45,6 +45,7 @@ export const BookFlipPreview = forwardRef<any, BookFlipPreviewProps>(
                   src={src}
                   loading="lazy"
                   draggable={false}
+                  crossOrigin="anonymous"
                   className="w-full h-full object-contain"
                 />
               )}

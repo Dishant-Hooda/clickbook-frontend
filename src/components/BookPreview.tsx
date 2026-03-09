@@ -77,25 +77,31 @@ export const BookPreview = ({
       out.push(rendered["__cover__"]);
     }
 
-    // 2️⃣ BACK OF COVER (blank, hardcover feel)
+    // 2️⃣ BACK OF COVER (blank page)
     out.push("BLANK");
 
-    // 3️⃣ INNER PAGES (8x8 each)
-    pages
+    // 3️⃣ INNER PAGES
+    const innerPages = pages
       .filter((p) => p.page_number !== 0)
       .sort((a, b) => a.page_number - b.page_number)
-      .forEach((p) => {
-        const img = rendered[String(p.page_number)];
-        if (img) out.push(img);
-      });
+      .map((p) => rendered[String(p.page_number)])
+      .filter(Boolean) as string[];
 
-    // 4️⃣ BACK COVER (single)
+    innerPages.forEach((img) => {
+      // front of page
+      out.push(img);
+      // back of page (blank for now)
+      out.push("BLANK");
+    });
+
+    // 4️⃣ BACK COVER
     if (rendered["__branding__"]) {
       out.push(rendered["__branding__"]);
     }
 
     return out;
   }, [rendered, pages]);
+
 
 
 
@@ -153,7 +159,7 @@ export const BookPreview = ({
    * 🔥 CURRENT IMAGE
    */
   const current = previewPages[currentIndex];
-   const totalPages = flipPages.length;
+  const totalPages = flipPages.length;
   const image =
     current.type === "cover"
       ? rendered["__cover__"]
@@ -197,7 +203,7 @@ export const BookPreview = ({
           </div>
 
           {/* NAV */}
-         
+
 
           <Button
             variant="outline"
@@ -205,7 +211,7 @@ export const BookPreview = ({
             onClick={() => {
               if (flipIndex === 0) return;
               flipRef.current?.pageFlip()?.flipPrev();
-              
+
             }}
           >
             <ChevronLeft className="h-4 w-4 mr-2" />
@@ -218,7 +224,7 @@ export const BookPreview = ({
             onClick={() => {
               if (flipIndex >= totalPages - 1) return;
               flipRef.current?.pageFlip()?.flipNext();
-              
+
             }}
           >
             Next
@@ -261,6 +267,9 @@ export const BookPreview = ({
             {photos[0] && coverLayout !== "classic" && (
               <img
                 src={photos[0].image_url}
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src = "/placeholder.jpg";
+                }}
                 loading="lazy"
                 crossOrigin="anonymous"
                 style={{

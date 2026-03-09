@@ -74,6 +74,7 @@ const Navbar = () => {
               src="/logo-winter.svg"
               loading="lazy"
               alt="ClickBook Logo"
+              crossOrigin="anonymous"
               className="h-14 md:h-20 w-auto"
             />
           </NavLink>

@@ -114,6 +114,7 @@ export default function SlotImage({
             <img
                 ref={imgRef}
                 loading="lazy"
+                crossOrigin="anonymous"
                 src={src}
                 draggable={false}
                 onLoad={() => setIsLoaded(true)}

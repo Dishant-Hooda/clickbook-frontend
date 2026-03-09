@@ -148,9 +148,8 @@ export async function requestWhatsAppOTP(phoneNumber: string) {
   const tempEmail = `${tempName.toLowerCase()}@cb.user`;
 
   const { data } = await api.post("/api/send-otp/", {
+    headers: { "Content-Type": "application/json" },
     phone_number: phoneNumber,
-    full_name: tempName,
-    email: tempEmail,
   });
 
   localStorage.setItem(

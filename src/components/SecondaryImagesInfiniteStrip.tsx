@@ -181,6 +181,7 @@ function SlideRow({
             src={it.image}
             alt={it.title}
             loading="lazy"
+            crossOrigin="anonymous"
             className="w-full h-full object-cover transform scale-110 pointer-events-none select-none"
             draggable={false}
           />

@@ -49,7 +49,9 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({ selectedAlbums }) =>
   const subtotal = selectedAlbums.reduce((sum, a) => sum + a.lineTotal, 0);
   const discount = couponValid?.discount || 0;
 
-  const finalTotal = subtotal - discount;
+const taxableAmount = subtotal - discount;
+const gst = taxableAmount * 0.18;
+const finalTotal = taxableAmount + gst;
 
   // ---------------------------
   // COUPON APPLY
@@ -313,6 +315,10 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({ selectedAlbums }) =>
                   <span>Subtotal</span>
                   <span>₹{subtotal.toFixed(2)}</span>
                 </div>
+                <div className="flex justify-between">
+  <span>GST (18%)</span>
+  <span>₹{gst.toFixed(2)}</span>
+</div>
 
 
                 {couponValid && (
@@ -330,7 +336,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({ selectedAlbums }) =>
                 </div>
 
                 <p className="text-xs text-muted-foreground text-right mt-1">
-                  * Inclusive of taxes & delivery charges
+                  * GST (18%) applied at checkout
                 </p>
               </div>
 

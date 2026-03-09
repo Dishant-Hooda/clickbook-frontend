@@ -111,6 +111,7 @@ export default function ReviewsSection() {
                   <img
                     src={review.image}
                     alt={review.name}
+                    crossOrigin="anonymous"
                     className="w-full h-full object-cover"
                   />
 
