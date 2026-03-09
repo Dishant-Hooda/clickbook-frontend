@@ -560,22 +560,12 @@ export const PageEditor = () => {
     try {
       setSaving(true);
 
-      const res = await fetch(
-        `${API_BASE}/api/albums/${albumId}/pages/${numericPageNumber}/save/`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...getAuthHeader(),
-          },
-          body: JSON.stringify({ layout }),
-        }
+      const res = await api.post(
+        `/api/albums/${albumId}/pages/${numericPageNumber}/save/`,
+        { layout }
       );
 
-      if (!res.ok) {
-        const txt = await res.text();
-        throw new Error(`Failed: ${res.status} ${txt}`);
-      }
+     
 
       // ✅ MARK AS SAVED
       reset(layout);
