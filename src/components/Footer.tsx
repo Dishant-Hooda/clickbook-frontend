@@ -20,7 +20,7 @@ const Footer = () => {
           <div className="space-y-4">
             <Link to="/" className="flex items-center space-x-2">
               <img src="/logo-winter.svg" alt="ClickBook Logo" crossOrigin="anonymous" className="h-20 w-auto" />
-              
+
             </Link>
             <p className="text-sm text-muted-foreground">
               Transform your digital memories into beautiful, personalized photo albums.
@@ -124,13 +124,16 @@ const Footer = () => {
                 <Mail className="h-4 w-4" />
                 <span>support@clickbook.world</span>
               </div>
+
               <div className="flex items-center space-x-2 text-sm text-muted-foreground">
                 <Phone className="h-4 w-4" />
                 <span>+91 99999 74263</span>
               </div>
-            </div>
 
-          
+              <div className="text-sm text-muted-foreground">
+                GSTIN: 07ABIFP8730H1ZY
+              </div>
+            </div>
           </div>
         </div>
 
