@@ -142,19 +142,27 @@ api.interceptors.response.use(
    🟢 AUTH HELPERS
 ------------------------------------------------------------------- */
 
+import { normalizePhone } from "@/utils/phone";
+
 // Send OTP
 export async function requestWhatsAppOTP(phoneNumber: string) {
+
+  const normalized = normalizePhone(phoneNumber);
+
   const tempName = randomCuteName();
   const tempEmail = `${tempName.toLowerCase()}@cb.user`;
 
   const { data } = await api.post("/api/send-otp/", {
-    headers: { "Content-Type": "application/json" },
-    phone_number: phoneNumber,
+    phone_number: normalized,
   });
 
   localStorage.setItem(
     "user",
-    JSON.stringify({ phoneNumber, fullName: tempName, email: tempEmail })
+    JSON.stringify({
+      phoneNumber: normalized,
+      fullName: tempName,
+      email: tempEmail,
+    })
   );
 
   return data;
@@ -162,8 +170,11 @@ export async function requestWhatsAppOTP(phoneNumber: string) {
 
 // Verify OTP
 export async function verifyWhatsAppOTP(phoneNumber: string, otp: string) {
+
+  const normalized = normalizePhone(phoneNumber);
+
   const { data } = await api.post("/api/verify-otp/", {
-    phone_number: phoneNumber,
+    phone_number: normalized,
     otp,
   });
 
@@ -175,7 +186,7 @@ export async function verifyWhatsAppOTP(phoneNumber: string, otp: string) {
   localStorage.setItem(
     "user",
     JSON.stringify({
-      phoneNumber,
+      phoneNumber: normalized,
       fullName: data?.user?.fullName || oldUser.fullName,
       email: data?.user?.email || oldUser.email,
     })
@@ -183,7 +194,6 @@ export async function verifyWhatsAppOTP(phoneNumber: string, otp: string) {
 
   return data;
 }
-
 // Logout
 export const logout = (navigate?: (path: string) => void) => {
   localStorage.removeItem("access");
