@@ -1091,7 +1091,7 @@ export const Editor = () => {
     <div className="min-h-screen bg-gradient-to-br from-background via-primary/5 to-accent/10">
       {/* Header */}
       <div className="border-b bg-background/50 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-2 sm:px-4 py-3 sm:py-4">
+        <div className="container mx-auto px-2 sm:px-4 py-2 sm:py-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-0">
             <div className="flex items-center gap-2 sm:gap-4 w-full sm:w-auto">
               <Button variant="ghost" size="sm" onClick={() => navigate("/")}>
@@ -1135,9 +1135,9 @@ export const Editor = () => {
       </div>
 
       {/* Main content */}
-      <div className="container mx-auto px-2 sm:px-4 py-4 sm:py-8 max-w-6xl">
+      <div className="container mx-auto px-2 sm:px-4 py-4 sm:py-8 pb-20 sm:pb-8 max-w-6xl">
         {/* Cover */}
-        <div className="mb-12">
+        <div className="mb-8 sm:mb-12">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 sm:mb-6 gap-3 sm:gap-0">
             <h2 className="text-xl sm:text-2xl font-bold">Book Cover</h2>
             <Button
@@ -1151,7 +1151,7 @@ export const Editor = () => {
           </div>
 
           <div className="flex justify-center mb-6 sm:mb-8">
-            <div className="relative w-full max-w-sm sm:max-w-md">
+            <div className="relative w-full max-w-full sm:max-w-md">
               <div
                 className="w-full aspect-[4/5] sm:w-96 sm:h-80 shadow-2xl overflow-hidden border-4 border-white"
                 style={{
@@ -1167,7 +1167,7 @@ export const Editor = () => {
                 }}
               >
                 {coverLayout === "classic" && (
-                  <div className="p-4 sm:p-6 h-full flex flex-col">
+                  <div className="p-3 sm:p-6 h-full flex flex-col">
                     <div className="text-center mb-3 sm:mb-4">
                       <h3
                         className="text-lg sm:text-2xl font-bold mb-2"
@@ -1559,9 +1559,9 @@ export const Editor = () => {
           <div className="flex items-start justify-between mb-6">
             <div>
               <h2 className="text-2xl font-bold mb-2">Pages</h2>
-              <p className="text-sm text-muted-foreground">
-                Long press any page to drag and reorder
-              </p>
+             <p className="text-xs text-muted-foreground sm:block hidden">
+  Long press to reorder
+</p>
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -1583,7 +1583,7 @@ export const Editor = () => {
               <Button onClick={() => navigate("/upload")}>Upload Photos</Button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
               {visualPages.map((item, idx) => {
                 if (item.type === "branding") {
                   return (
@@ -1665,9 +1665,9 @@ export const Editor = () => {
                       }
                     }}
                   >
-                    <CardContent className="p-4 relative">
+                    <CardContent className="p-3 sm:p-4 relative">
                       {/* PAGE PREVIEW */}
-                      <div className="aspect-square overflow-hidden mb-3 shadow-sm relative">
+                      <div className="aspect-square overflow-hidden mb-2 sm:mb-3 shadow-sm relative">
                         {(() => {
                           const layout = getPageLayout(page);
 
@@ -1730,7 +1730,7 @@ export const Editor = () => {
                 onClick={() => setAddPageModalOpen(true)}
               >
                 <CardContent className="p-4">
-                  <div className="aspect-[3/2] bg-gradient-to-br from-primary/5 to-accent/5  overflow-hidden mb-3 border-2 border-dashed border-primary/20 flex items-center justify-center">
+                  <div className="aspect-[4/3] sm:aspect-[3/2] bg-gradient-to-br from-primary/5 to-accent/5  overflow-hidden mb-3 border-2 border-dashed border-primary/20 flex items-center justify-center">
                     <div className="text-center text-primary">
                       <div className="text-4xl mb-2">➕</div>
                       <div className="text-sm font-medium">Add New Page</div>

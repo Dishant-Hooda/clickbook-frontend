@@ -267,11 +267,17 @@ export const PhotoGalleryModal = ({
               className="hidden"
               id="gallery-upload"
             />
-            <Label htmlFor="gallery-upload" className="cursor-pointer">
-              <Button variant="outline" size="sm" className="mt-3">
-                Choose Files
-              </Button>
-            </Label>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              onClick={(e) => {
+                e.stopPropagation(); // 🔥 important
+                document.getElementById("gallery-upload")?.click();
+              }}
+            >
+              Choose Files
+            </Button>
           </div>
 
           {selectedFiles.length > 0 && (
@@ -323,8 +329,8 @@ export const PhotoGalleryModal = ({
                   onClose();
                 }}
                 className={`cursor-pointer ${selectedPhotoId === photo.id
-                    ? "ring-2 ring-primary"
-                    : ""
+                  ? "ring-2 ring-primary"
+                  : ""
                   }`}
               >
                 <CardContent className="p-2">

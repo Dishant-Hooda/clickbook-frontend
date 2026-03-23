@@ -127,7 +127,6 @@ export function SlotImage({
   };
 
 
-
   return (
     <div
       ref={containerRef}
@@ -336,6 +335,24 @@ const createDefaultLayout = (
     ],
   };
 };
+
+
+  function MobileToolbar({
+  onUndo,
+  onRedo,
+  onSave,
+  onCaption,
+}: any) {
+  return (
+    <div className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t flex justify-around py-2 lg:hidden">
+      <button onClick={onUndo} className="text-xs">Undo</button>
+      <button onClick={onRedo} className="text-xs">Redo</button>
+      <button onClick={onCaption} className="text-xs">Caption</button>
+      <button onClick={onSave} className="text-xs font-semibold">Save</button>
+    </div>
+  );
+}
+
 
 
 
@@ -898,12 +915,12 @@ export const PageEditor = () => {
       />
 
       {/* Main layout */}
-      <div className="container mx-auto px-2 sm:px-4 py-4 sm:py-6 max-w-6xl grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_260px] gap-4 sm:gap-6">
+      <div className="container mx-auto px-2 sm:px-4 py-4 sm:py-6 pb-20 lg:pb-6 max-w-6xl grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_260px] gap-3 sm:gap-6">
 
 
         {/* Middle: page canvas */}
-        <Card className="h-[calc(100vh-130px)] flex flex-col">
-          <CardHeader className="py-3">
+        <Card className="h-[70vh] lg:h-[calc(100vh-130px)] flex flex-col">
+          <CardHeader className="py-2 sm:py-3">
             <CardTitle className="text-sm flex items-center gap-2">
               <LayoutTemplate className="h-4 w-4" />
               Page Layout Preview
@@ -928,9 +945,8 @@ export const PageEditor = () => {
             )}
 
           </CardHeader>
-          <CardContent className="pt-2 flex-1 flex flex-col items-center">
-            <div
-              className="w-full max-w-md aspect-square  shadow-xl border overflow-hidden relative bg-white"
+          <CardContent className="pt-1 sm:pt-2 flex-1 flex flex-col items-center">
+            <div className="w-full max-w-full sm:max-w-md aspect-square shadow-xl border overflow-hidden relative bg-white"
 
               style={{
                 backgroundColor: localBg,
@@ -1272,8 +1288,8 @@ export const PageEditor = () => {
         </Card>
 
         {/* Right: controls */}
-        <Card className="h-[calc(100vh-130px)] overflow-hidden flex flex-col">
-          <CardHeader className="py-3">
+        <Card className="hidden lg:flex h-[calc(100vh-130px)] overflow-hidden flex flex-col">
+          <CardHeader className="py-2 sm:py-3">
             <CardTitle className="text-sm">Page Settings</CardTitle>
           </CardHeader>
           <CardContent className="pt-0 pb-3 px-3 flex-1 overflow-y-auto space-y-4">
@@ -1824,9 +1840,6 @@ export const PageEditor = () => {
           }}
         />
       )}
-
-
-
 
     </div>
   );
