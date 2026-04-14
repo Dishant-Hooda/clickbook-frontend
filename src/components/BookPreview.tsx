@@ -5,9 +5,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import PageThumbnail from "@/components/PageThumbnail";
 import { domNodeToImage } from "@/lib/domToImage";
 import { BookFlipPreview } from "./BookFlipPreview";
-const PREVIEW_SIZE = 800; // visual 8x8 equivalent
 
-
+const PREVIEW_SIZE = 800;
 
 interface BookPreviewProps {
   isOpen: boolean;
@@ -37,6 +36,25 @@ type PreviewItem =
   | { type: "page"; page: any }
   | { type: "branding" };
 
+const waitForImages = (el: HTMLElement): Promise<void> => {
+  const imgs = Array.from(el.querySelectorAll("img"));
+  const incomplete = imgs.filter((img) => !img.complete || img.naturalWidth === 0);
+  if (incomplete.length === 0) return Promise.resolve();
+  return Promise.all(
+    incomplete.map(
+      (img) =>
+        new Promise<void>((resolve) => {
+          img.addEventListener("load", () => resolve(), { once: true });
+          img.addEventListener("error", () => resolve(), { once: true });
+        })
+    )
+  ).then(() => void 0);
+};
+
+// Placeholder gray page image (tiny base64 gray square)
+const LOADING_PLACEHOLDER =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN8/+F9PQAI9gNhFS4KNAAAAABJRU5ErkJggg==";
+
 export const BookPreview = ({
   isOpen,
   onClose,
@@ -44,149 +62,186 @@ export const BookPreview = ({
   pages,
   photos,
 }: BookPreviewProps) => {
-  const [currentIndex, setCurrentIndex] = useState(0);
   const [rendered, setRendered] = useState<Record<string, string>>({});
-  const hiddenRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const albumConfig = album.description ? JSON.parse(album.description) : {};
-  const coverLayout = albumConfig.coverLayout || "classic";
-  const selectedColor =
-    COLOR_MAP[albumConfig.color] || "#1E40AF";
-  const coverPage = pages.find((p) => p.page_number === 0);
+  const [renderProgress, setRenderProgress] = useState(0);
+  const [totalToRender, setTotalToRender] = useState(0);
   const [flipIndex, setFlipIndex] = useState(0);
+  // Track which keys are fully done
+  const [doneKeys, setDoneKeys] = useState<Set<string>>(new Set());
 
+  const hiddenRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const flipRef = useRef<any>(null);
+
+  const albumConfig = (() => {
+    try { return album.description ? JSON.parse(album.description) : {}; }
+    catch { return {}; }
+  })();
+
+  const coverLayout = albumConfig.coverLayout || "classic";
+  const selectedColor = COLOR_MAP[albumConfig.color] || "#1E40AF";
+  const albumDate = albumConfig.date || new Date().toISOString().split("T")[0];
+
+  const coverPage = pages.find((p) => p.page_number === 0);
+  const coverItem = coverPage?.layout?.items?.[0];
+  const API_BASE = import.meta.env?.VITE_API_BASE || "";
+  const normalizeCoverUrl = (url?: string) => {
+    if (!url) return "";
+    if (url.startsWith("http")) return url;
+    return `${API_BASE}${url}`;
+  };
+  const coverImageUrl = coverItem?.imageUrl
+    || photos.find((p) => p.id === coverItem?.photoId)?.image_url
+    || null;
+  const coverImageSrc = coverImageUrl ? normalizeCoverUrl(coverImageUrl) : null;
 
   const handleFlip = () => {
     const audio = new Audio("/sounds/page-turn.mp3");
     audio.volume = 0.6;
-    audio.play().catch(() => { });
-
-    if (navigator.vibrate) {
-      navigator.vibrate(12);
-    }
+    audio.play().catch(() => {});
+    if (navigator.vibrate) navigator.vibrate(12);
   };
 
-  const albumDate =
-    albumConfig.date || new Date().toISOString().split("T")[0];
+  const innerPages = useMemo(() =>
+    pages
+      .filter((p) => p.page_number !== 0)
+      .sort((a, b) => a.page_number - b.page_number),
+    [pages]
+  );
 
+  const previewPages: PreviewItem[] = useMemo(() => [
+    { type: "cover" },
+    ...pages.map((p): PreviewItem => ({ type: "page", page: p })),
+    { type: "branding" },
+  ], [pages]);
+
+  // flipPages uses rendered images, falls back to placeholder so the book
+  // shows immediately and pages "pop in" as they finish rendering
   const flipPages = useMemo(() => {
     const out: string[] = [];
 
-    // 1️⃣ FRONT COVER (single)
-    if (rendered["__cover__"]) {
-      out.push(rendered["__cover__"]);
-    }
+    out.push(rendered["__cover__"] ?? LOADING_PLACEHOLDER);
 
-    // 2️⃣ BACK OF COVER (blank page)
-    out.push("BLANK");
-
-    // 3️⃣ INNER PAGES
-    const innerPages = pages
-      .filter((p) => p.page_number !== 0)
-      .sort((a, b) => a.page_number - b.page_number)
-      .map((p) => rendered[String(p.page_number)])
-      .filter(Boolean) as string[];
-
-    innerPages.forEach((img) => {
-      // front of page
-      out.push(img);
-      // back of page (blank for now)
+    if (innerPages.length % 2 !== 0) {
       out.push("BLANK");
-    });
-
-    // 4️⃣ BACK COVER
-    if (rendered["__branding__"]) {
-      out.push(rendered["__branding__"]);
     }
+
+    for (const p of innerPages) {
+      out.push(rendered[String(p.page_number)] ?? LOADING_PLACEHOLDER);
+    }
+
+    out.push(rendered["__branding__"] ?? LOADING_PLACEHOLDER);
 
     return out;
-  }, [rendered, pages]);
+  }, [rendered, innerPages]);
 
+  const totalLeaves = flipPages.length;
 
-
-
-  /**
-   * 🔥 PREVIEW STRUCTURE
-   * cover → edited pages → branding
-   */
-  const previewPages: PreviewItem[] = useMemo(() => {
-    const pageItems: PreviewItem[] = pages.map(
-      (p): PreviewItem => ({
-        type: "page",
-        page: p,
-      })
-    );
-
-    return [
-      { type: "cover" },
-      ...pageItems,
-      { type: "branding" },
-    ];
-  }, [pages]);
-
+  // Are all pages done?
+  const isFullyRendered = totalToRender > 0 && renderProgress >= totalToRender;
 
   /**
-   * 🔥 RENDER ALL PREVIEW PAGES TO IMAGES
+   * Progressive render — each page fires setRendered as soon as it's ready
+   * so the flipbook updates page by page rather than all-or-nothing
    */
   useEffect(() => {
     if (!isOpen) return;
 
-    const run = async () => {
-      const out: Record<string, string> = {};
+    setRendered({});
+    setDoneKeys(new Set());
+    setRenderProgress(0);
+    setFlipIndex(0);
 
-      for (const item of previewPages) {
+    const run = async () => {
+      // Let React mount all hidden divs
+      await new Promise((r) => setTimeout(r, 100));
+
+      const entries = previewPages.map((item) => {
         const key =
           item.type === "cover"
             ? "__cover__"
             : item.type === "branding"
-              ? "__branding__"
-              : String(item.page.page_number);
+            ? "__branding__"
+            : String((item as any).page.page_number);
+        return { key, ref: hiddenRefs.current[key] };
+      }).filter((e) => !!e.ref);
 
-        const ref = hiddenRefs.current[key];
-        if (!ref) continue;
+      setTotalToRender(entries.length);
 
-        out[key] = await domNodeToImage(ref, PREVIEW_SIZE);
-      }
+      // Render each page independently and update state as soon as it's ready
+      entries.forEach(async ({ key, ref }) => {
+        try {
+          await waitForImages(ref!);
+          // Small buffer for onLoad transforms (zoom/scale)
+          await new Promise((r) => setTimeout(r, 40));
+          const img = await domNodeToImage(ref!, PREVIEW_SIZE);
 
-      setRendered(out);
-      setCurrentIndex(0);
+          // Update just this one page
+          setRendered((prev) => ({ ...prev, [key]: img }));
+          setRenderProgress((prev) => prev + 1);
+          setDoneKeys((prev) => new Set(prev).add(key));
+        } catch (e) {
+          console.error(`Failed to render "${key}":`, e);
+          setRenderProgress((prev) => prev + 1);
+        }
+      });
     };
 
-    setTimeout(run, 50);
+    run();
   }, [isOpen, previewPages]);
-
-  /**
-   * 🔥 CURRENT IMAGE
-   */
-  const current = previewPages[currentIndex];
-  const totalPages = flipPages.length;
-  const image =
-    current.type === "cover"
-      ? rendered["__cover__"]
-      : current.type === "branding"
-        ? rendered["__branding__"]
-        : rendered[String(current.page.page_number)];
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-[95vw] sm:max-w-5xl">
+      <DialogContent className="max-w-[98vw] w-full sm:max-w-6xl">
         <DialogHeader>
           <DialogTitle className="text-center text-2xl font-bold">
             Book Preview
           </DialogTitle>
         </DialogHeader>
 
-        {/* MAIN PREVIEW */}
         <div className="flex flex-col items-center gap-6 py-6">
+
+          {/* Progress bar — shows while rendering, disappears when done */}
+          {!isFullyRendered && totalToRender > 0 && (
+            <div className="w-full max-w-[760px] space-y-1">
+              <div className="flex justify-between text-xs text-muted-foreground">
+                <span>Rendering pages…</span>
+                <span>{renderProgress} / {totalToRender}</span>
+              </div>
+              <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-primary transition-all duration-300 rounded-full"
+                  style={{
+                    width: `${totalToRender > 0 ? (renderProgress / totalToRender) * 100 : 0}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Book — shows immediately, pages pop in as they render */}
           <div
-            className="bg-white shadow-xl border rounded-md overflow-hidden"
+            className="bg-white shadow-xl border rounded-none overflow-hidden flex items-center justify-center"
             style={{
               width: "100%",
-              maxWidth: "420px",
-              aspectRatio: "1",
+              maxWidth: "760px",
+              aspectRatio: "2 / 1",
             }}
           >
-            {image ? (
+            {totalToRender === 0 ? (
+              // Initial mount — not yet started
+              <div className="flex flex-col items-center gap-3 text-muted-foreground">
+                <svg
+                  className="animate-spin h-8 w-8 text-primary"
+                  xmlns="http://www.w3.org/2000/svg"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                >
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                </svg>
+                <p className="text-sm font-medium">Preparing preview…</p>
+              </div>
+            ) : (
               <BookFlipPreview
                 ref={flipRef}
                 pages={flipPages}
@@ -195,50 +250,46 @@ export const BookPreview = ({
                   handleFlip();
                 }}
               />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                Rendering…
-              </div>
             )}
           </div>
 
           {/* NAV */}
+          <div className="flex items-center gap-4">
+            <Button
+              variant="outline"
+              disabled={totalToRender === 0 || flipIndex === 0}
+              onClick={() => flipRef.current?.pageFlip()?.flipPrev()}
+            >
+              <ChevronLeft className="h-4 w-4 mr-2" />
+              Prev
+            </Button>
 
+            <span className="text-sm text-muted-foreground">
+              {flipIndex === 0
+                ? "Cover"
+                : flipIndex >= totalLeaves - 1
+                ? "Back Cover"
+                : `Spread ${Math.ceil(flipIndex / 2)} of ${Math.ceil(
+                    (totalLeaves - 2) / 2
+                  )}`}
+            </span>
 
-          <Button
-            variant="outline"
-            disabled={flipIndex === 0}
-            onClick={() => {
-              if (flipIndex === 0) return;
-              flipRef.current?.pageFlip()?.flipPrev();
-
-            }}
-          >
-            <ChevronLeft className="h-4 w-4 mr-2" />
-            Prev
-          </Button>
-
-          <Button
-            variant="outline"
-            disabled={flipIndex >= totalPages - 1}
-            onClick={() => {
-              if (flipIndex >= totalPages - 1) return;
-              flipRef.current?.pageFlip()?.flipNext();
-
-            }}
-          >
-            Next
-            <ChevronRight className="h-4 w-4 ml-2" />
-          </Button>
-
-
+            <Button
+              variant="outline"
+              disabled={totalToRender === 0 || flipIndex >= totalLeaves - 1}
+              onClick={() => flipRef.current?.pageFlip()?.flipNext()}
+            >
+              Next
+              <ChevronRight className="h-4 w-4 ml-2" />
+            </Button>
+          </div>
 
           <p className="text-xs text-muted-foreground">
             Visual preview — final export is true 8×8 inches @ 300 DPI
           </p>
         </div>
 
-        {/* 🔥 HIDDEN RENDER TARGETS */}
+        {/* HIDDEN RENDER TARGETS */}
         <div
           style={{
             position: "fixed",
@@ -248,7 +299,6 @@ export const BookPreview = ({
             height: PREVIEW_SIZE,
           }}
         >
-          {/* COVER */}
           {/* COVER */}
           <div
             ref={(el) => (hiddenRefs.current["__cover__"] = el)}
@@ -263,28 +313,37 @@ export const BookPreview = ({
                   : "#ffffff",
             }}
           >
-            {/* Cover Image */}
-            {photos[0] && coverLayout !== "classic" && (
+            {coverImageSrc && coverLayout !== "classic" && (
               <img
-                src={photos[0].image_url}
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).src = "/placeholder.jpg";
-                }}
-                loading="lazy"
+                src={coverImageSrc}
                 crossOrigin="anonymous"
                 style={{
                   position: "absolute",
                   inset: 0,
                   width: "100%",
                   height: "100%",
-                  objectFit:
-                    coverLayout === "contain" ? "contain" : "cover",
+                  objectFit: coverLayout === "contain" ? "contain" : "cover",
                   zIndex: 1,
                 }}
               />
             )}
-
-            {/* Title + Date */}
+            {coverImageSrc && coverLayout === "classic" && (
+              <img
+                src={coverImageSrc}
+                crossOrigin="anonymous"
+                style={{
+                  position: "absolute",
+                  bottom: 60,
+                  left: "50%",
+                  transform: "translateX(-50%)",
+                  width: "70%",
+                  height: "55%",
+                  objectFit: "cover",
+                  zIndex: 1,
+                  boxShadow: "0 8px 32px rgba(0,0,0,0.3)",
+                }}
+              />
+            )}
             <div
               style={{
                 position: "absolute",
@@ -292,45 +351,33 @@ export const BookPreview = ({
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
-                justifyContent: "center",
+                justifyContent: coverLayout === "classic" ? "flex-start" : "center",
+                paddingTop: coverLayout === "classic" ? 60 : 0,
                 textAlign: "center",
                 zIndex: 2,
               }}
             >
-              <h1
-                style={{
-                  color: coverLayout === "classic" ? "white" : "#111",
-                  fontSize: 48,
-                  fontWeight: "bold",
-                  marginBottom: 12,
-                }}
-              >
+              <h1 style={{
+                color: coverLayout === "classic" ? "white" : "#111",
+                fontSize: 48,
+                fontWeight: "bold",
+                marginBottom: 12,
+                padding: "0 40px",
+              }}>
                 {album.title}
               </h1>
-
-              <p
-                style={{
-                  color:
-                    coverLayout === "classic"
-                      ? "rgba(255,255,255,0.8)"
-                      : "#555",
-                }}
-              >
+              <p style={{ color: coverLayout === "classic" ? "rgba(255,255,255,0.8)" : "#555" }}>
                 {albumDate}
               </p>
             </div>
           </div>
 
-
-
-          {/* EDITED PAGES */}
+          {/* INNER PAGES */}
           {pages.map((page) => (
             <div
               key={page.page_number}
-              ref={(el) =>
-                (hiddenRefs.current[String(page.page_number)] = el)
-              }
-              style={{ width: PREVIEW_SIZE, height: PREVIEW_SIZE }}
+              ref={(el) => (hiddenRefs.current[String(page.page_number)] = el)}
+              style={{ width: PREVIEW_SIZE, height: PREVIEW_SIZE, position: "relative" }}
             >
               <PageThumbnail
                 layout={page.layout}
@@ -340,40 +387,24 @@ export const BookPreview = ({
             </div>
           ))}
 
-
-
           {/* BRANDING */}
           <div
             ref={(el) => (hiddenRefs.current["__branding__"] = el)}
             style={{
               width: PREVIEW_SIZE,
               height: PREVIEW_SIZE,
-              background:
-                coverLayout === "classic"
-                  ? `linear-gradient(135deg, ${selectedColor}, ${selectedColor}dd)`
-                  : selectedColor,
+              background: `linear-gradient(135deg, ${selectedColor}, ${selectedColor}dd)`,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              color: coverLayout === "classic" ? "white" : "#111",
+              color: "white",
             }}
           >
             <div style={{ textAlign: "center" }}>
-              <h1
-                style={{
-                  fontSize: 48,
-                  fontFamily: "serif",
-                  marginBottom: 12,
-                }}
-              >
-                ClickBook
-              </h1>
-              <p style={{ opacity: 0.8 }}>
-                Creating memories that last forever
-              </p>
+              <h1 style={{ fontSize: 48, fontFamily: "serif", marginBottom: 12 }}>ClickBook</h1>
+              <p style={{ opacity: 0.8 }}>Creating memories that last forever</p>
             </div>
           </div>
-
         </div>
       </DialogContent>
     </Dialog>
