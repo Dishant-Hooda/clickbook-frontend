@@ -51,7 +51,6 @@ const waitForImages = (el: HTMLElement): Promise<void> => {
   ).then(() => void 0);
 };
 
-// Placeholder gray page image (tiny base64 gray square)
 const LOADING_PLACEHOLDER =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN8/+F9PQAI9gNhFS4KNAAAAABJRU5ErkJggg==";
 
@@ -66,7 +65,6 @@ export const BookPreview = ({
   const [renderProgress, setRenderProgress] = useState(0);
   const [totalToRender, setTotalToRender] = useState(0);
   const [flipIndex, setFlipIndex] = useState(0);
-  // Track which keys are fully done
   const [doneKeys, setDoneKeys] = useState<Set<string>>(new Set());
 
   const hiddenRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -114,35 +112,20 @@ export const BookPreview = ({
     { type: "branding" },
   ], [pages]);
 
-  // flipPages uses rendered images, falls back to placeholder so the book
-  // shows immediately and pages "pop in" as they finish rendering
   const flipPages = useMemo(() => {
     const out: string[] = [];
-
     out.push(rendered["__cover__"] ?? LOADING_PLACEHOLDER);
-
-    if (innerPages.length % 2 !== 0) {
-      out.push("BLANK");
-    }
-
+    if (innerPages.length % 2 !== 0) out.push("BLANK");
     for (const p of innerPages) {
       out.push(rendered[String(p.page_number)] ?? LOADING_PLACEHOLDER);
     }
-
     out.push(rendered["__branding__"] ?? LOADING_PLACEHOLDER);
-
     return out;
   }, [rendered, innerPages]);
 
   const totalLeaves = flipPages.length;
-
-  // Are all pages done?
   const isFullyRendered = totalToRender > 0 && renderProgress >= totalToRender;
 
-  /**
-   * Progressive render — each page fires setRendered as soon as it's ready
-   * so the flipbook updates page by page rather than all-or-nothing
-   */
   useEffect(() => {
     if (!isOpen) return;
 
@@ -152,7 +135,6 @@ export const BookPreview = ({
     setFlipIndex(0);
 
     const run = async () => {
-      // Let React mount all hidden divs
       await new Promise((r) => setTimeout(r, 100));
 
       const entries = previewPages.map((item) => {
@@ -167,15 +149,11 @@ export const BookPreview = ({
 
       setTotalToRender(entries.length);
 
-      // Render each page independently and update state as soon as it's ready
       entries.forEach(async ({ key, ref }) => {
         try {
           await waitForImages(ref!);
-          // Small buffer for onLoad transforms (zoom/scale)
           await new Promise((r) => setTimeout(r, 40));
           const img = await domNodeToImage(ref!, PREVIEW_SIZE);
-
-          // Update just this one page
           setRendered((prev) => ({ ...prev, [key]: img }));
           setRenderProgress((prev) => prev + 1);
           setDoneKeys((prev) => new Set(prev).add(key));
@@ -191,18 +169,19 @@ export const BookPreview = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-[98vw] w-full sm:max-w-6xl">
+      {/* Full-width dialog on mobile, capped on desktop */}
+      <DialogContent className="max-w-[98vw] w-full sm:max-w-4xl p-3 sm:p-6">
         <DialogHeader>
-          <DialogTitle className="text-center text-2xl font-bold">
+          <DialogTitle className="text-center text-lg sm:text-2xl font-bold">
             Book Preview
           </DialogTitle>
         </DialogHeader>
 
-        <div className="flex flex-col items-center gap-6 py-6">
+        <div className="flex flex-col items-center gap-4 py-3 sm:gap-6 sm:py-6">
 
-          {/* Progress bar — shows while rendering, disappears when done */}
+          {/* Progress bar */}
           {!isFullyRendered && totalToRender > 0 && (
-            <div className="w-full max-w-[760px] space-y-1">
+            <div className="w-full space-y-1">
               <div className="flex justify-between text-xs text-muted-foreground">
                 <span>Rendering pages…</span>
                 <span>{renderProgress} / {totalToRender}</span>
@@ -218,17 +197,12 @@ export const BookPreview = ({
             </div>
           )}
 
-          {/* Book — shows immediately, pages pop in as they render */}
+          {/* Book container — square aspect ratio, fluid width */}
           <div
-            className="bg-white shadow-xl border rounded-none overflow-hidden flex items-center justify-center"
-            style={{
-              width: "100%",
-              maxWidth: "760px",
-              aspectRatio: "2 / 1",
-            }}
+            className="w-full shadow-xl border rounded-none overflow-hidden bg-white flex items-center justify-center"
+            style={{ aspectRatio: "2 / 1" }}
           >
             {totalToRender === 0 ? (
-              // Initial mount — not yet started
               <div className="flex flex-col items-center gap-3 text-muted-foreground">
                 <svg
                   className="animate-spin h-8 w-8 text-primary"
@@ -253,18 +227,20 @@ export const BookPreview = ({
             )}
           </div>
 
-          {/* NAV */}
-          <div className="flex items-center gap-4">
+          {/* Nav buttons — compact on mobile */}
+          <div className="flex items-center gap-2 sm:gap-4">
             <Button
               variant="outline"
+              size="sm"
               disabled={totalToRender === 0 || flipIndex === 0}
               onClick={() => flipRef.current?.pageFlip()?.flipPrev()}
+              className="px-2 sm:px-4"
             >
-              <ChevronLeft className="h-4 w-4 mr-2" />
-              Prev
+              <ChevronLeft className="h-4 w-4" />
+              <span className="hidden sm:inline ml-1">Prev</span>
             </Button>
 
-            <span className="text-sm text-muted-foreground">
+            <span className="text-xs sm:text-sm text-muted-foreground min-w-[100px] text-center">
               {flipIndex === 0
                 ? "Cover"
                 : flipIndex >= totalLeaves - 1
@@ -276,20 +252,22 @@ export const BookPreview = ({
 
             <Button
               variant="outline"
+              size="sm"
               disabled={totalToRender === 0 || flipIndex >= totalLeaves - 1}
               onClick={() => flipRef.current?.pageFlip()?.flipNext()}
+              className="px-2 sm:px-4"
             >
-              Next
-              <ChevronRight className="h-4 w-4 ml-2" />
+              <span className="hidden sm:inline mr-1">Next</span>
+              <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
 
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground text-center">
             Visual preview — final export is true 8×8 inches @ 300 DPI
           </p>
         </div>
 
-        {/* HIDDEN RENDER TARGETS */}
+        {/* HIDDEN RENDER TARGETS — unchanged */}
         <div
           style={{
             position: "fixed",
@@ -299,7 +277,6 @@ export const BookPreview = ({
             height: PREVIEW_SIZE,
           }}
         >
-          {/* COVER */}
           <div
             ref={(el) => (hiddenRefs.current["__cover__"] = el)}
             style={{
@@ -372,7 +349,6 @@ export const BookPreview = ({
             </div>
           </div>
 
-          {/* INNER PAGES */}
           {pages.map((page) => (
             <div
               key={page.page_number}
@@ -387,7 +363,6 @@ export const BookPreview = ({
             </div>
           ))}
 
-          {/* BRANDING */}
           <div
             ref={(el) => (hiddenRefs.current["__branding__"] = el)}
             style={{

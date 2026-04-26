@@ -1558,11 +1558,33 @@ export const Editor = () => {
         <div>
           <div className="flex items-start justify-between mb-6">
             <div>
-              <h2 className="text-2xl font-bold mb-2">Pages</h2>
-             <p className="text-xs text-muted-foreground sm:block hidden">
-  Long press to reorder
-</p>
-            </div>
+  <h2 className="text-2xl font-bold mb-2">Pages</h2>
+  <p className="text-xs text-muted-foreground sm:block hidden">
+    Long press to reorder
+  </p>
+  {(() => {
+    const sides = sortedPages.length;           // each DB page = 1 side
+    const leaves = Math.ceil(sides / 2);        // 2 sides = 1 leaf
+    const baseLeaves = 20;                      // 40 sides included
+    const extraLeaves = Math.max(0, leaves - baseLeaves);
+    const price = 2200 + extraLeaves * 150;
+    return (
+      <p className="text-xs text-muted-foreground mt-1">
+        <span className="font-medium text-foreground">{sides} sides</span>
+        {" "}({leaves} leaves) ·{" "}
+        {extraLeaves > 0 ? (
+          <span className="text-amber-600 font-medium">
+            {baseLeaves} included + {extraLeaves} extra × ₹150 = ₹{price.toLocaleString("en-IN")}
+          </span>
+        ) : (
+          <span className="text-[#3DAB5D] font-medium">
+            within base ({baseLeaves - leaves} leaves remaining) · ₹2,200
+          </span>
+        )}
+      </p>
+    );
+  })()}
+</div>
             <div className="flex items-center gap-2">
               <Button
                 variant="ghost"
